@@ -138,7 +138,15 @@ export default function CheckoutPage() {
       })()
     : cartItemsWithProducts.reduce((total, item) => {
         if (item.type === 'product') {
-          return total + item.product.currentPrice * item.quantity
+          // 使用类型缩小：检查是否有 currentPrice 属性
+          // 如果有，说明是 Product 类型，使用 currentPrice
+          // 如果没有，说明是 Part 类型，使用 price
+          if ('currentPrice' in item.product) {
+            return total + item.product.currentPrice * item.quantity
+          } else {
+            // Part 类型使用 price 属性
+            return total + item.product.price * item.quantity
+          }
         } else if (item.type === 'build') {
           return total + item.build.totalPrice * item.quantity
         } else {
@@ -212,22 +220,41 @@ export default function CheckoutPage() {
     const userId = currentUser?.id || null
 
     // 准备订单项数据（支持所有类型）
+    // 辅助函数：将 string id 转换为 number（用于 createOrder 的类型要求）
+    const idToNumber = (id: string | number): number => {
+      if (typeof id === 'number') return id
+      // 对于 string id，使用简单的 hash 转换为 number
+      let hash = 0
+      for (let i = 0; i < id.length; i++) {
+        const char = id.charCodeAt(i)
+        hash = ((hash << 5) - hash) + char
+        hash = hash & hash // 转换为 32 位整数
+      }
+      return Math.abs(hash)
+    }
+
     const orderItems = cartItemsWithProducts.map((item) => {
       if (item.type === 'product') {
+        // 使用类型缩小：检查是否有 currentPrice 属性
+        // 如果有，说明是 Product 类型，使用 currentPrice
+        // 如果没有，说明是 Part 类型，使用 price
+        const price = 'currentPrice' in item.product 
+          ? item.product.currentPrice 
+          : item.product.price
         return {
-          id: item.product.id,
+          id: idToNumber(item.product.id),
           quantity: item.quantity,
-          price: item.product.currentPrice
+          price
         }
       } else if (item.type === 'build') {
         return {
-          id: item.build.id,
+          id: idToNumber(item.build.id),
           quantity: item.quantity,
           price: item.build.totalPrice
         }
       } else {
         return {
-          id: item.customBuild.id,
+          id: item.customBuild.id, // CustomBuildData.id 已经是 number
           quantity: item.quantity,
           price: item.customBuild.price
         }
@@ -389,7 +416,11 @@ export default function CheckoutPage() {
                             <p className="text-gray-600">x{item.quantity}</p>
                           </div>
                           <p className="font-semibold text-gray-900">
-                            {formatPriceUSD(item.product.currentPrice * item.quantity)}
+                            {formatPriceUSD(
+                              ('currentPrice' in item.product 
+                                ? item.product.currentPrice 
+                                : item.product.price) * item.quantity
+                            )}
                           </p>
                         </div>
                       )
