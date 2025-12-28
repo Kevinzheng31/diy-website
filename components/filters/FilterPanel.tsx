@@ -83,7 +83,8 @@ export default function FilterPanel({
         onDraftChange(initialParams)
       }
     }
-  }, [mode]) // 只在模式变化时同步
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]) // 只在模式变化时同步，baseParams 和 initialDraftParams 变化由其他 useEffect 处理
 
   // 在 draft 模式下，当 initialDraftParams 变化时（Drawer 打开时），同步到临时状态
   // 这确保当 Drawer 打开时，显示的是当前 URL 的状态
@@ -99,7 +100,8 @@ export default function FilterPanel({
         prevInitialDraftParamsRef.current = currentStr
       }
     }
-  }, [initialDraftParams, mode]) // 当 initialDraftParams 或 mode 变化时检查
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDraftParams, mode]) // onDraftChange 是稳定的回调函数，不需要加入依赖
 
   // 实时模式：更新 URL
   const updateRealtimeParams = (updates: Partial<FilterParams>) => {

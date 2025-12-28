@@ -12,6 +12,13 @@ export default function OrdersPage() {
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
   const { getOrders, isHydrated: isOrderHydrated } = useOrder()
 
+  // 如果未登录，跳转到登录页面（必须在所有条件返回之前调用）
+  useEffect(() => {
+    if (isAuthHydrated && !currentUser) {
+      router.push('/login')
+    }
+  }, [isAuthHydrated, currentUser, router])
+
   // 如果还未加载完成，显示加载状态
   if (!isAuthHydrated || !isOrderHydrated) {
     return (
@@ -20,13 +27,6 @@ export default function OrdersPage() {
       </div>
     )
   }
-
-  // 如果未登录，跳转到登录页面
-  useEffect(() => {
-    if (isAuthHydrated && !currentUser) {
-      router.push('/login')
-    }
-  }, [isAuthHydrated, currentUser, router])
 
   // 如果未登录，不渲染内容
   if (!currentUser) {
