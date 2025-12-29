@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useOrder } from '@/store/orderStore'
 import { useAuth } from '@/store/authStore'
-import { getProductById } from '@/data/products'
+import { getProductById, type Product } from '@/data/products'
 import { getBuildById } from '@/data/recommendedBuilds'
 import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
 import { getCustomBuild } from '@/utils/customBuildStorage'
@@ -13,7 +13,13 @@ import { getOrderDraft } from '@/utils/orderDraftStorage'
 import { getPartTypeName } from '@/types/buildConfig'
 import { TAX_RATE, getTaxRatePercent } from '@/config/tax'
 import { formatPriceUSD } from '@/utils/price'
+import type { Part } from '@/data/parts'
 import Link from 'next/link'
+
+// 类型保护函数：判断是否为 Product 类型
+function isProduct(p: Part | Product): p is Product {
+  return 'currentPrice' in p && typeof p.id === 'number'
+}
 
 interface FormData {
   name: string
@@ -137,23 +143,28 @@ export default function CheckoutPage() {
         return orderDraft ? orderDraft.items.totalPrice : 0
       })()
     : cartItemsWithProducts.reduce((total, item) => {
-        if (item.type === 'product') {
-          // 使用类型缩小：检查是否有 currentPrice 属性
-          // 如果有，说明是 Product 类型，使用 currentPrice
-          // 如果没有，说明是 Part 类型，使用 price
-          if ('currentPrice' in item.product) {
+        if (item.type === 'product' && item.product) {
+          // 使用类型保护函数进行类型缩小
+          if (isProduct(item.product)) {
+            // TypeScript 现在知道 item.product 是 Product 类型
             return total + item.product.currentPrice * item.quantity
           } else {
-            // Part 类型使用 price 属性
+            // TypeScript 现在知道 item.product 是 Part 类型
             return total + item.product.price * item.quantity
           }
-        } else if (item.type === 'build') {
+        }
+        
+        if (item.type === 'build' && item.build) {
           return total + item.build.totalPrice * item.quantity
-        } else {
-          // 自定义装机配置
+        }
+        
+        if (item.type === 'customBuild' && item.customBuild) {
           return total + item.customBuild.price * item.quantity
         }
+        
+        return total
       }, 0)
+    
 
   // 计算销售税（确保不为负数或 NaN）
   const taxAmount = Math.max(0, Number((itemsTotal * TAX_RATE).toFixed(2)))
@@ -235,11 +246,9 @@ export default function CheckoutPage() {
 
     const orderItems = cartItemsWithProducts.map((item) => {
       if (item.type === 'product') {
-        // 使用类型缩小：检查是否有 currentPrice 属性
-        // 如果有，说明是 Product 类型，使用 currentPrice
-        // 如果没有，说明是 Part 类型，使用 price
-        const price = 'currentPrice' in item.product 
-          ? item.product.currentPrice 
+        // 使用类型保护函数进行类型缩小
+        const price = isProduct(item.product)
+          ? item.product.currentPrice
           : item.product.price
         return {
           id: idToNumber(item.product.id),
@@ -417,8 +426,8 @@ export default function CheckoutPage() {
                           </div>
                           <p className="font-semibold text-gray-900">
                             {formatPriceUSD(
-                              ('currentPrice' in item.product 
-                                ? item.product.currentPrice 
+                              (isProduct(item.product)
+                                ? item.product.currentPrice
                                 : item.product.price) * item.quantity
                             )}
                           </p>
