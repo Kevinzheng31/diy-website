@@ -48,8 +48,18 @@ export function checkCompatibility(config: BuildConfig): CompatibilityWarning[] 
 
   // 规则 3: 主板尺寸必须小于等于机箱支持的尺寸
   if (config.motherboard && config.case) {
-    const mbFormFactor = config.motherboard.specs.formFactor
-    const caseFormFactors = config.case.specs.formFactor || []
+    const mbFormFactorRaw = config.motherboard.specs.formFactor
+    const caseFormFactorsRaw = config.case.specs.formFactor || []
+    
+    // 规范化主板尺寸为 string 类型
+    const mbFormFactor: string | undefined = Array.isArray(mbFormFactorRaw) 
+      ? mbFormFactorRaw[0] 
+      : mbFormFactorRaw
+    
+    // 规范化机箱支持的尺寸为 string[] 类型
+    const caseFormFactors: string[] = Array.isArray(caseFormFactorsRaw)
+      ? caseFormFactorsRaw
+      : caseFormFactorsRaw ? [caseFormFactorsRaw] : []
     
     if (mbFormFactor && caseFormFactors.length > 0) {
       if (!caseFormFactors.includes(mbFormFactor)) {
