@@ -8,10 +8,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useOrder } from '@/store/orderStore'
 import { useAuth } from '@/store/authStore'
-import { getProductById, type Product } from '@/data/products'
 import { getBuildById } from '@/data/recommendedBuilds'
 import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
 import { getCustomBuild } from '@/utils/customBuildStorage'
+import { loadProducts } from '@/utils/productLoader'
+import { NormalizedProduct } from '@/types/product'
 import { getOrderDraft } from '@/utils/orderDraftStorage'
 import { getPartTypeName } from '@/types/buildConfig'
 import { TAX_RATE, getTaxRatePercent } from '@/config/tax'
@@ -19,9 +20,9 @@ import { formatPriceUSD } from '@/utils/price'
 import type { Part } from '@/data/parts'
 import Link from 'next/link'
 
-// 类型保护函数：判断是否为 Product 类型
-function isProduct(p: Part | Product): p is Product {
-  return 'currentPrice' in p && typeof p.id === 'number'
+// 类型保护函数：判断是否为 NormalizedProduct 类型（用于区分 Part）
+function isNormalizedProduct(p: Part | NormalizedProduct): p is NormalizedProduct {
+  return 'currentPrice' in p && ('name' in p || 'brand' in p)
 }
 
 interface FormData {
@@ -47,12 +48,49 @@ function CheckoutContent() {
   const { items, isHydrated, clearCart } = useCart()
   const { createOrder, isHydrated: isOrderHydrated } = useOrder()
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
+  const [products, setProducts] = useState<Map<string, NormalizedProduct>>(new Map())
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
   const [formData, setFormData] = useState<FormData>({
     name: '',
     phone: '',
     address: '',
     note: ''
   })
+
+  // 加载产品数据（从数据库或 mock 数据）
+  useEffect(() => {
+    if (!isHydrated || items.length === 0 || isBuildMode) {
+      setIsLoadingProducts(false)
+      return
+    }
+
+    async function fetchProducts() {
+      try {
+        setIsLoadingProducts(true)
+        // 提取所有普通商品ID（排除整机配置）
+        const productIds = items
+          .filter(item => !isBuildCartId(item.id) && !isCustomBuildCartId(item.id))
+          .map(item => item.id)
+
+        if (productIds.length > 0) {
+          // 批量加载产品
+          const loadedProducts = await loadProducts(productIds)
+          // 使用字符串键，因为 ID 可能是字符串或数字
+          const productMap = new Map<string, NormalizedProduct>()
+          loadedProducts.forEach(p => {
+            productMap.set(String(p.id), p)
+          })
+          setProducts(productMap)
+        }
+      } catch (error) {
+        console.error('Failed to load products:', error)
+      } finally {
+        setIsLoadingProducts(false)
+      }
+    }
+
+    fetchProducts()
+  }, [items, isHydrated, isBuildMode])
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -125,17 +163,20 @@ function CheckoutContent() {
           }
           return null
         }
-        // 检查是否是自定义装机配置
+        // 检查是否是自定义装机配置（只处理数字 ID）
         if (isCustomBuildCartId(item.id)) {
-          const customBuild = getCustomBuild(item.id)
-          return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
+          if (typeof item.id === 'number') {
+            const customBuild = getCustomBuild(item.id)
+            return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
+          }
+          return null
         }
-        // 普通商品
-        const product = getProductById(item.id)
+        // 普通商品 - 从加载的产品Map中获取（使用字符串键）
+        const product = products.get(String(item.id))
         return product ? { type: 'product' as const, product, quantity: item.quantity } : null
       })
       .filter((item): item is (
-        | { type: 'product'; product: NonNullable<ReturnType<typeof getProductById>>; quantity: number }
+        | { type: 'product'; product: NormalizedProduct; quantity: number }
         | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number }
         | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number }
       ) => item !== null)
@@ -149,8 +190,8 @@ function CheckoutContent() {
     : cartItemsWithProducts.reduce((total, item) => {
         if (item.type === 'product' && item.product) {
           // 使用类型保护函数进行类型缩小
-          if (isProduct(item.product)) {
-            // TypeScript 现在知道 item.product 是 Product 类型
+          if (isNormalizedProduct(item.product)) {
+            // TypeScript 现在知道 item.product 是 NormalizedProduct 类型
             return total + item.product.currentPrice * item.quantity
           } else {
             // TypeScript 现在知道 item.product 是 Part 类型
@@ -251,7 +292,7 @@ function CheckoutContent() {
     const orderItems = cartItemsWithProducts.map((item) => {
       if (item.type === 'product') {
         // 使用类型保护函数进行类型缩小
-        const price = isProduct(item.product)
+        const price = isNormalizedProduct(item.product)
           ? item.product.currentPrice
           : item.product.price
         return {
@@ -430,7 +471,7 @@ function CheckoutContent() {
                           </div>
                           <p className="font-semibold text-gray-900">
                             {formatPriceUSD(
-                              (isProduct(item.product)
+                              (isNormalizedProduct(item.product)
                                 ? item.product.currentPrice
                                 : item.product.price) * item.quantity
                             )}

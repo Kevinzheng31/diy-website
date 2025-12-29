@@ -2,26 +2,56 @@
 
 import { useState, useEffect } from 'react'
 import { useWishlist } from '@/hooks/useWishlist'
-import { getAllProducts, getProductByIdString } from '@/data/products'
+import { loadProducts } from '@/utils/productLoader'
+import { NormalizedProduct } from '@/types/product'
 import ProductCard from '@/components/ProductCard'
 
 export default function WishlistPage() {
   const { wishlist, isHydrated } = useWishlist()
-  const [products, setProducts] = useState<ReturnType<typeof getAllProducts>>([])
+  const [products, setProducts] = useState<NormalizedProduct[]>([])
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
 
-  // 根据收藏列表获取商品数据
+  // 根据收藏列表获取商品数据（从数据库或 mock 数据）
   useEffect(() => {
-    if (isHydrated && wishlist.length > 0) {
-      const favoriteProducts = wishlist
-        .map((id) => getProductByIdString(id))
-        .filter((product): product is NonNullable<typeof product> => product !== undefined)
-      setProducts(favoriteProducts)
-    } else {
-      setProducts([])
+    if (!isHydrated) {
+      setIsLoadingProducts(false)
+      return
     }
+
+    async function fetchProducts() {
+      try {
+        setIsLoadingProducts(true)
+        
+        if (wishlist.length > 0) {
+          // wishlist 中已经是字符串 ID，直接使用（支持 UUID 字符串和数字字符串）
+          const productIds: (string | number)[] = wishlist.map(id => {
+            // 尝试转换为数字，如果失败则保留为字符串（UUID）
+            const numId = parseInt(id, 10)
+            return isNaN(numId) ? id : numId
+          })
+
+          if (productIds.length > 0) {
+            // 批量加载产品（优先从数据库，fallback 到 mock）
+            const loadedProducts = await loadProducts(productIds)
+            setProducts(loadedProducts)
+          } else {
+            setProducts([])
+          }
+        } else {
+          setProducts([])
+        }
+      } catch (error) {
+        console.error('Failed to load wishlist products:', error)
+        setProducts([])
+      } finally {
+        setIsLoadingProducts(false)
+      }
+    }
+
+    fetchProducts()
   }, [wishlist, isHydrated])
 
-  if (!isHydrated) {
+  if (!isHydrated || isLoadingProducts) {
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">

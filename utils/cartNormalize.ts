@@ -22,12 +22,17 @@ export function normalizeCartItems(rawItems: any[]): CartItem[] {
       return false
     }
 
-    // 必须有 id，且是正整数
-    if (
-      typeof item.id !== 'number' ||
-      !Number.isInteger(item.id) ||
-      item.id <= 0
-    ) {
+    // 必须有 id，且是字符串或数字
+    // 字符串必须非空，数字必须是正整数
+    if (typeof item.id === 'string') {
+      if (item.id.trim() === '') {
+        return false
+      }
+    } else if (typeof item.id === 'number') {
+      if (!Number.isInteger(item.id) || item.id <= 0) {
+        return false
+      }
+    } else {
       return false
     }
 
@@ -43,19 +48,20 @@ export function normalizeCartItems(rawItems: any[]): CartItem[] {
     return true
   })
 
-  // 2. 合并重复商品（以 id 作为唯一标识）
-  const itemMap = new Map<number, CartItem>()
+  // 2. 合并重复商品（以 id 作为唯一标识，使用字符串键）
+  const itemMap = new Map<string, CartItem>()
 
   for (const item of validItems) {
-    const existingItem = itemMap.get(item.id)
+    const idKey = String(item.id)
+    const existingItem = itemMap.get(idKey)
 
     if (existingItem) {
       // 如果已存在，合并 quantity
       existingItem.quantity += item.quantity
     } else {
       // 如果不存在，添加新项
-      itemMap.set(item.id, {
-        id: item.id,
+      itemMap.set(idKey, {
+        id: item.id,  // 保留原始类型（字符串或数字）
         quantity: item.quantity
       })
     }

@@ -1,17 +1,17 @@
 import ProductDetail from '@/components/ProductDetail'
-import { getProductByIdString } from '@/data/products'
+import { loadProductServer } from '@/utils/productLoaderServer'
+import { notFound } from 'next/navigation'
 
-// 从统一数据源获取产品
+// 从数据库或 mock 数据获取产品
 async function getProduct(id: string) {
-  const product = getProductByIdString(id)
-  // 如果找不到产品，返回第一个产品作为默认
+  // 优先从数据库查询，如果数据库没有则 fallback 到 mock 数据
+  const product = await loadProductServer(id)
+  
   if (!product) {
-    const defaultProduct = getProductByIdString('1')
-    if (!defaultProduct) {
-      throw new Error('Product not found')
-    }
-    return defaultProduct
+    // 如果都找不到，返回 404
+    notFound()
   }
+  
   return product
 }
 

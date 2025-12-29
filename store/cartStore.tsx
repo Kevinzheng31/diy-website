@@ -5,7 +5,7 @@ import { normalizeCartItems } from '@/utils/cartNormalize'
 
 // 购物车项数据结构（最小必要信息）
 export interface CartItem {
-  id: number        // 产品ID
+  id: string | number  // 产品ID（支持字符串 UUID 和数字）
   quantity: number // 数量
 }
 
@@ -13,9 +13,9 @@ export interface CartItem {
 interface CartState {
   items: CartItem[]
   isHydrated: boolean
-  addToCart: (id: number) => void
-  removeFromCart: (id: number) => void
-  updateQuantity: (id: number, quantity: number) => void
+  addToCart: (id: string | number) => void
+  removeFromCart: (id: string | number) => void
+  updateQuantity: (id: string | number, quantity: number) => void
   clearCart: () => void
   getTotal: () => number
   getItemCount: () => number
@@ -90,17 +90,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, isHydrated])
 
   // 添加商品到购物车
-  const addToCart = (id: number) => {
+  const addToCart = (id: string | number) => {
     setItems((prevItems) => {
       // 先规范化现有数据
       const normalized = normalizeCartItems(prevItems)
       
-      const existingItem = normalized.find((item) => item.id === id)
+      // 使用字符串比较，因为 ID 可能是字符串或数字
+      const existingItem = normalized.find((item) => String(item.id) === String(id))
       
       if (existingItem) {
         // 如果已存在，数量 +1
         const updated = normalized.map((item) =>
-          item.id === id ? { ...item, quantity: item.quantity + 1 } : item
+          String(item.id) === String(id) ? { ...item, quantity: item.quantity + 1 } : item
         )
         // 再次规范化确保一致性
         return normalizeCartItems(updated)
@@ -114,16 +115,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }
 
   // 从购物车删除商品
-  const removeFromCart = (id: number) => {
+  const removeFromCart = (id: string | number) => {
     setItems((prevItems) => {
-      // 规范化后删除
+      // 规范化后删除，使用字符串比较
       const normalized = normalizeCartItems(prevItems)
-      return normalized.filter((item) => item.id !== id)
+      return normalized.filter((item) => String(item.id) !== String(id))
     })
   }
 
   // 更新商品数量
-  const updateQuantity = (id: number, quantity: number) => {
+  const updateQuantity = (id: string | number, quantity: number) => {
     if (quantity <= 0) {
       // 如果数量 <= 0，删除该商品
       removeFromCart(id)
@@ -131,10 +132,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     setItems((prevItems) => {
-      // 规范化后更新
+      // 规范化后更新，使用字符串比较
       const normalized = normalizeCartItems(prevItems)
       const updated = normalized.map((item) =>
-        item.id === id ? { ...item, quantity } : item
+        String(item.id) === String(id) ? { ...item, quantity } : item
       )
       // 再次规范化确保一致性
       return normalizeCartItems(updated)

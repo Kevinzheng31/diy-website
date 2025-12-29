@@ -9,46 +9,12 @@ import ActiveFilters from '@/components/ActiveFilters'
 // import { getAllProducts } from '@/data/products'
 import { filterProducts, extractBrands, extractCategories } from '@/utils/filterProducts'
 import { parseFilterParams } from '@/utils/urlParams'
-
-// 定义从 Supabase 返回的产品数据类型
-interface SupabaseProduct {
-  id: number
-  name: string
-  brand?: string
-  category?: string
-  image?: string
-  original_price?: number
-  current_price?: number
-  rating?: number
-  reviews?: number
-  stock?: number
-  badge?: string
-  description?: string
-  created_at?: string
-}
-
-// 将 Supabase 数据转换为前端需要的格式
-function transformProduct(dbProduct: SupabaseProduct) {
-  return {
-    id: dbProduct.id,
-    name: dbProduct.name || '未命名产品',
-    brand: dbProduct.brand || '',
-    category: dbProduct.category || '',
-    image: dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image',
-    originalPrice: dbProduct.original_price || 0,
-    currentPrice: dbProduct.current_price || 0,
-    rating: dbProduct.rating || 0,
-    reviews: dbProduct.reviews || 0,
-    stock: dbProduct.stock || 0,
-    badge: dbProduct.badge as '特价' | '热销' | '新品' | undefined,
-    description: dbProduct.description || '',
-  }
-}
+import { transformProduct, SupabaseProduct, NormalizedProduct } from '@/types/product'
 
 function ProductsContent() {
   const searchParams = useSearchParams()
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const [allProducts, setAllProducts] = useState<any[]>([])
+  const [allProducts, setAllProducts] = useState<NormalizedProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 

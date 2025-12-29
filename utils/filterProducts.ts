@@ -1,4 +1,4 @@
-import type { Product } from '@/data/products'
+import type { NormalizedProduct } from '@/types/product'
 
 export interface FilterOptions {
   query?: string
@@ -12,7 +12,7 @@ export interface FilterOptions {
   sort?: 'price-asc' | 'price-desc' | 'rating-desc' | 'newest' | ''
 }
 
-export function filterProducts(products: Product[], options: FilterOptions): Product[] {
+export function filterProducts(products: NormalizedProduct[], options: FilterOptions): NormalizedProduct[] {
   let result = [...products]
 
   const { query, minPrice, maxPrice, categories, brands, badges, minRating, inStock, sort } = options
@@ -85,20 +85,28 @@ export function filterProducts(products: Product[], options: FilterOptions): Pro
     })
   } else if (sort === 'newest') {
     // 按ID降序（假设ID越大越新）
-    result.sort((a, b) => b.id - a.id)
+    // 如果是字符串ID（UUID），转换为数字比较；如果是数字ID，直接比较
+    result.sort((a, b) => {
+      const aId = typeof a.id === 'string' ? parseInt(a.id, 10) : a.id
+      const bId = typeof b.id === 'string' ? parseInt(b.id, 10) : b.id
+      // 如果无法转换为数字，字符串ID排在后面
+      if (isNaN(aId as number)) return 1
+      if (isNaN(bId as number)) return -1
+      return (bId as number) - (aId as number)
+    })
   }
 
   return result
 }
 
 // 从产品列表中提取所有唯一的品牌
-export function extractBrands(products: Product[]): string[] {
+export function extractBrands(products: NormalizedProduct[]): string[] {
   const brands = Array.from(new Set(products.map((p) => p.brand))).filter(Boolean) as string[]
   return brands.sort()
 }
 
 // 从产品列表中提取所有唯一的分类
-export function extractCategories(products: Product[]): string[] {
+export function extractCategories(products: NormalizedProduct[]): string[] {
   const categories = Array.from(new Set(products.map((p) => p.category))).filter(Boolean) as string[]
   return categories.sort()
 }

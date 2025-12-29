@@ -2,11 +2,11 @@
 
 import Link from 'next/link'
 import { useCart } from '@/store/cartStore'
-import type { Product } from '@/data/products'
+import type { NormalizedProduct } from '@/types/product'
 import { formatPriceUSD } from '@/utils/price'
 
 interface CartItemProps {
-  product: Product
+  product: NormalizedProduct
   quantity: number
 }
 

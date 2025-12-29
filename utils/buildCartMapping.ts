@@ -30,17 +30,25 @@ export function buildIdToCartId(buildId: string): number {
 }
 
 /**
- * 将购物车的 number id 转换回整机配置的 string id
+ * 将购物车的 id 转换回整机配置的 string id
+ * @param cartId 购物车 ID（字符串或数字）
  */
-export function cartIdToBuildId(cartId: number): string | null {
-  return reverseBuildIdMap[cartId] || null
+export function cartIdToBuildId(cartId: string | number): string | null {
+  if (typeof cartId === 'number') {
+    return reverseBuildIdMap[cartId] || null
+  }
+  return null
 }
 
 /**
  * 检查一个 cart id 是否是整机配置
+ * @param cartId 购物车 ID（字符串或数字）
  */
-export function isBuildCartId(cartId: number): boolean {
-  return cartId >= BUILD_ID_PREFIX && cartId < BUILD_ID_PREFIX + 1000
+export function isBuildCartId(cartId: string | number): boolean {
+  if (typeof cartId === 'number') {
+    return cartId >= BUILD_ID_PREFIX && cartId < BUILD_ID_PREFIX + 1000
+  }
+  return false
 }
 
 // 自定义配件 ID 前缀（用于区分推荐整机和自定义配件）
@@ -64,9 +72,13 @@ export function customPartIdToCartId(partId: string): number {
 
 /**
  * 检查一个 cart id 是否是自定义配件
+ * @param cartId 购物车 ID（字符串或数字）
  */
-export function isCustomPartCartId(cartId: number): boolean {
-  return cartId >= CUSTOM_PART_ID_PREFIX && cartId < CUSTOM_PART_ID_PREFIX + 100000
+export function isCustomPartCartId(cartId: string | number): boolean {
+  if (typeof cartId === 'number') {
+    return cartId >= CUSTOM_PART_ID_PREFIX && cartId < CUSTOM_PART_ID_PREFIX + 100000
+  }
+  return false
 }
 
 // 自定义装机配置 ID 前缀
@@ -84,8 +96,12 @@ export function generateCustomBuildCartId(): number {
 
 /**
  * 检查一个 cart id 是否是自定义装机配置
+ * @param cartId 购物车 ID（字符串或数字）
  */
-export function isCustomBuildCartId(cartId: number): boolean {
-  return cartId >= CUSTOM_BUILD_ID_PREFIX && cartId < CUSTOM_BUILD_ID_PREFIX + 1000000
+export function isCustomBuildCartId(cartId: string | number): boolean {
+  if (typeof cartId === 'number') {
+    return cartId >= CUSTOM_BUILD_ID_PREFIX && cartId < CUSTOM_BUILD_ID_PREFIX + 1000000
+  }
+  return false
 }
 

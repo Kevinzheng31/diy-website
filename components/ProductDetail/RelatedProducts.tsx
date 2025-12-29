@@ -5,11 +5,16 @@ import { getRelatedProducts } from '@/data/products'
 import { formatPriceUSD } from '@/utils/price'
 
 interface RelatedProductsProps {
-  relatedProductIds: number[]
+  relatedProductIds: (string | number)[]
 }
 
 export default function RelatedProducts({ relatedProductIds }: RelatedProductsProps) {
-  const relatedProducts = getRelatedProducts(relatedProductIds).slice(0, 4)
+  // 只处理数字 ID（因为 mock 数据的相关产品功能只支持数字 ID）
+  const numericIds = relatedProductIds
+    .map(id => typeof id === 'string' ? parseInt(id, 10) : id)
+    .filter((id): id is number => typeof id === 'number' && !isNaN(id))
+  
+  const relatedProducts = getRelatedProducts(numericIds).slice(0, 4)
 
   if (relatedProducts.length === 0) return null
 

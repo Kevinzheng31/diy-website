@@ -6,24 +6,10 @@ import ProductSpecs from './ProductSpecs'
 import ProductDescription from './ProductDescription'
 import RelatedProducts from './RelatedProducts'
 
+import { NormalizedProduct } from '@/types/product'
+
 interface ProductDetailProps {
-  product: {
-    id: number
-    name: string
-    brand: string
-    category: string
-    images: string[]
-    originalPrice: number
-    currentPrice: number
-    rating: number
-    reviews: number
-    stock: number
-    badge?: string
-    description: string
-    features: string[]
-    specs: { [key: string]: string }
-    relatedProducts: number[]
-  }
+  product: NormalizedProduct
 }
 
 export default function ProductDetail({ product }: ProductDetailProps) {

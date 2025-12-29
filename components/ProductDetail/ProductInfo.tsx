@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast/ToastContext'
 import { formatPriceUSD } from '@/utils/price'
 
 interface ProductInfoProps {
-  id: number
+  id: string | number  // 支持字符串（UUID）和数字 ID
   name: string
   brand: string
   category: string

@@ -1,12 +1,14 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
-import { getProductById } from '@/data/products'
 import { getBuildById } from '@/data/recommendedBuilds'
 import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
 import { getCustomBuild } from '@/utils/customBuildStorage'
+import { loadProducts } from '@/utils/productLoader'
+import { NormalizedProduct } from '@/types/product'
 import CartItem from '@/components/CartItem'
 import BuildCartItem from '@/components/BuildCartItem'
 import CustomBuildCartItem from '@/components/CustomBuildCartItem'
@@ -18,6 +20,44 @@ export default function CartPage() {
   const router = useRouter()
   const { items, isHydrated, getItemCount } = useCart()
   const requireAuth = useRequireAuth()
+  // 使用字符串键的 Map，因为 ID 可能是字符串或数字
+  const [products, setProducts] = useState<Map<string, NormalizedProduct>>(new Map())
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
+
+  // 加载产品数据（从数据库或 mock 数据）
+  useEffect(() => {
+    if (!isHydrated || items.length === 0) {
+      setIsLoadingProducts(false)
+      return
+    }
+
+    async function fetchProducts() {
+      try {
+        setIsLoadingProducts(true)
+        // 提取所有普通商品ID（排除整机配置）
+        const productIds = items
+          .filter(item => !isBuildCartId(item.id) && !isCustomBuildCartId(item.id))
+          .map(item => item.id)
+
+        if (productIds.length > 0) {
+          // 批量加载产品
+          const loadedProducts = await loadProducts(productIds)
+          // 使用字符串键，因为 ID 可能是字符串或数字
+          const productMap = new Map<string, NormalizedProduct>()
+          loadedProducts.forEach(p => {
+            productMap.set(String(p.id), p)
+          })
+          setProducts(productMap)
+        }
+      } catch (error) {
+        console.error('Failed to load products:', error)
+      } finally {
+        setIsLoadingProducts(false)
+      }
+    }
+
+    fetchProducts()
+  }, [items, isHydrated])
 
   // 处理去结算
   const handleCheckout = () => {
@@ -33,7 +73,7 @@ export default function CartPage() {
   }
 
   // 如果还未加载完成，显示加载状态
-  if (!isHydrated) {
+  if (!isHydrated || isLoadingProducts) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <p className="text-gray-600">加载中...</p>
@@ -53,17 +93,21 @@ export default function CartPage() {
         }
         return null
       }
-      // 检查是否是自定义装机配置
+      // 检查是否是自定义装机配置（只处理数字 ID）
       if (isCustomBuildCartId(item.id)) {
-        const customBuild = getCustomBuild(item.id)
-        return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
+        // 自定义装机配置使用数字 ID
+        if (typeof item.id === 'number') {
+          const customBuild = getCustomBuild(item.id)
+          return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
+        }
+        return null
       }
-      // 普通商品
-      const product = getProductById(item.id)
+      // 普通商品 - 从加载的产品Map中获取（使用字符串键）
+      const product = products.get(String(item.id))
       return product ? { type: 'product' as const, product, quantity: item.quantity } : null
     })
     .filter((item): item is (
-      | { type: 'product'; product: NonNullable<ReturnType<typeof getProductById>>; quantity: number }
+      | { type: 'product'; product: NormalizedProduct; quantity: number }
       | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number }
       | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number }
     ) => item !== null)
