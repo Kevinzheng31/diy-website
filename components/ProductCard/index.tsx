@@ -2,9 +2,12 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
+import { useAuth } from '@/store/authStore'
 import { useWishlist } from '@/hooks/useWishlist'
+import { useToast } from '@/components/Toast/ToastContext'
 import { formatPriceUSD } from '@/utils/price'
 
 interface ProductCardProps {
@@ -30,9 +33,12 @@ export default function ProductCard({
   badge,
   link
 }: ProductCardProps) {
+  const router = useRouter()
   const { addToCart } = useCart()
   const requireAuth = useRequireAuth()
+  const { currentUser, isHydrated: isAuthHydrated } = useAuth()
   const { isFavorite, toggleFavorite, isHydrated: isWishlistHydrated } = useWishlist()
+  const { showToast: showToastMessage } = useToast()
   const [showToast, setShowToast] = useState(false)
   const discount = Math.round(((originalPrice - currentPrice) / originalPrice) * 100)
   const isFav = isFavorite(id)
@@ -61,6 +67,21 @@ export default function ProductCard({
   const handleToggleFavorite = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    
+    // 检查登录状态
+    if (!isAuthHydrated) {
+      return // 等待认证状态加载完成
+    }
+    
+    if (!currentUser) {
+      // 未登录，提示并跳转到登录页
+      showToastMessage('请先登录后再进行收藏', 'error')
+      const currentPath = window.location.pathname
+      router.push(`/login?redirect=${encodeURIComponent(currentPath)}`)
+      return
+    }
+    
+    // 已登录，执行收藏操作
     toggleFavorite(id)
   }
 
