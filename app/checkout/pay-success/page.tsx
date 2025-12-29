@@ -5,14 +5,15 @@ export const dynamic = 'force-dynamic'
 
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { useAuth } from '@/store/authStore'
 import { useOrder } from '@/store/orderStore'
 import { formatPriceUSD } from '@/utils/price'
 import { markOrderDraftAsPaid, getOrderDraft } from '@/utils/orderDraftStorage'
 import { clearBuildDraft } from '@/utils/buildDraftStorage'
 
-export default function PaySuccessPage() {
+// 提取使用 useSearchParams 的子组件
+function PaySuccessContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
@@ -146,6 +147,19 @@ export default function PaySuccessPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+// 主组件，用 Suspense 包裹使用 useSearchParams 的子组件
+export default function PaySuccessPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">加载中...</p>
+      </div>
+    }>
+      <PaySuccessContent />
+    </Suspense>
   )
 }
 

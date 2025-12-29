@@ -5,10 +5,11 @@ export const dynamic = 'force-dynamic'
 
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { formatPriceUSD } from '@/utils/price'
 
-export default function OrderSuccessPage() {
+// 提取使用 useSearchParams 的子组件
+function OrderSuccessContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const [orderId, setOrderId] = useState<string | null>(null)
@@ -96,6 +97,19 @@ export default function OrderSuccessPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+// 主组件，用 Suspense 包裹使用 useSearchParams 的子组件
+export default function OrderSuccessPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">加载中...</p>
+      </div>
+    }>
+      <OrderSuccessContent />
+    </Suspense>
   )
 }
 

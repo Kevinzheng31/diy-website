@@ -3,7 +3,7 @@
 // 强制动态渲染，避免构建时预渲染导致 useSearchParams() 报错
 export const dynamic = 'force-dynamic'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useOrder } from '@/store/orderStore'
@@ -37,7 +37,8 @@ interface FormErrors {
   address?: string
 }
 
-export default function CheckoutPage() {
+// 提取使用 useSearchParams 的子组件
+function CheckoutContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const mode = searchParams.get('mode')
@@ -533,6 +534,19 @@ export default function CheckoutPage() {
         </form>
       </div>
     </div>
+  )
+}
+
+// 主组件，用 Suspense 包裹使用 useSearchParams 的子组件
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">加载中...</p>
+      </div>
+    }>
+      <CheckoutContent />
+    </Suspense>
   )
 }
 

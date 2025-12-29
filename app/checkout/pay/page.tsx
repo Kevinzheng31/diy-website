@@ -3,7 +3,7 @@
 // 强制动态渲染，避免构建时预渲染导致 useSearchParams() 报错
 export const dynamic = 'force-dynamic'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/store/authStore'
 import { useOrder } from '@/store/orderStore'
@@ -31,7 +31,8 @@ interface FormErrors {
   zipCode?: string
 }
 
-export default function PayPage() {
+// 提取使用 useSearchParams 的子组件
+function PayContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
@@ -459,6 +460,19 @@ export default function PayPage() {
         </form>
       </div>
     </div>
+  )
+}
+
+// 主组件，用 Suspense 包裹使用 useSearchParams 的子组件
+export default function PayPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">加载中...</p>
+      </div>
+    }>
+      <PayContent />
+    </Suspense>
   )
 }
 
