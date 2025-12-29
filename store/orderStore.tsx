@@ -218,16 +218,17 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       // 模拟支付延迟
       setTimeout(() => {
         setOrders((prev) => {
+          const paidStatus: OrderStatus = 'paid'
           const updatedOrders = prev.map((order) => {
             if (order.id === orderId) {
               const paidAt = new Date().toISOString()
               const newTimelineEntry: TimelineEntry = {
-                status: 'paid',
+                status: paidStatus,
                 time: paidAt
               }
               return {
                 ...order,
-                status: 'paid',
+                status: paidStatus,
                 paidAt,
                 timeline: [...(order.timeline || []), newTimelineEntry]
               }
