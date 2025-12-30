@@ -61,7 +61,15 @@ export async function loadProductServer(id: string | number): Promise<Normalized
     return dbProduct
   }
 
-  // 如果数据库没有，从 mock 数据加载（开发用途）
-  // 注意：只有数字 ID 或可转换为数字的字符串才会从 mock 加载
-  return loadProductFromMockServer(id)
+  // 如果数据库没有，尝试从 mock 数据加载
+  // 重要：只有可转换为数字的ID才fallback到mock（UUID字符串不应该fallback）
+  const numericId = typeof id === 'string' ? parseInt(id, 10) : id
+  // 如果ID是字符串且不能转换为有效数字（如UUID），不应该fallback到mock
+  if (typeof id === 'string' && isNaN(numericId)) {
+    // UUID字符串，数据库中找不到就直接返回null，不fallback到mock
+    return null
+  }
+
+  // 只有数字ID或可转换为数字的字符串才fallback到mock
+  return loadProductFromMockServer(numericId)
 }

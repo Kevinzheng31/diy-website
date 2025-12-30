@@ -23,15 +23,13 @@ export default function WishlistPage() {
         setIsLoadingProducts(true)
         
         if (wishlist.length > 0) {
-          // wishlist 中已经是字符串 ID，直接使用（支持 UUID 字符串和数字字符串）
-          const productIds: (string | number)[] = wishlist.map(id => {
-            // 尝试转换为数字，如果失败则保留为字符串（UUID）
-            const numId = parseInt(id, 10)
-            return isNaN(numId) ? id : numId
-          })
+          // wishlist 中已经是字符串 ID（统一格式）
+          // 直接使用字符串数组，不再转换
+          const productIds: string[] = wishlist.map(String)
 
           if (productIds.length > 0) {
-            // 批量加载产品（优先从数据库，fallback 到 mock）
+            // 批量加载产品（优先从数据库，UUID不会fallback到mock）
+            // 注意：loadProducts 只会返回成功加载的产品，UUID 不会 fallback 到 mock
             const loadedProducts = await loadProducts(productIds)
             setProducts(loadedProducts)
           } else {

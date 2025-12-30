@@ -19,13 +19,21 @@ export function useWishlist() {
   const [isHydrated, setIsHydrated] = useState(false)
 
   // 初始化：从 localStorage 读取收藏列表
+  // 统一将所有ID转换为string格式，兼容旧数据（可能是number或string混合）
   useEffect(() => {
     try {
       const stored = localStorage.getItem(WISHLIST_STORAGE_KEY)
       if (stored) {
         const parsed = JSON.parse(stored)
         if (Array.isArray(parsed)) {
-          setWishlist(parsed)
+          // 统一转换为string，使用Set去重
+          const normalizedIds = Array.from(new Set(parsed.map(String)))
+          setWishlist(normalizedIds)
+          // 如果数据被规范化了（格式变化），保存回去确保一致性
+          if (normalizedIds.length !== parsed.length || 
+              parsed.some((id: any, i: number) => String(id) !== normalizedIds[i])) {
+            localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(normalizedIds))
+          }
         }
       }
     } catch (error) {
@@ -50,6 +58,7 @@ export function useWishlist() {
   )
 
   // 切换收藏状态
+  // 统一使用string格式存储，使用Set去重
   const toggleFavorite = useCallback(
     (productId: number | string) => {
       const id = String(productId)
@@ -57,17 +66,23 @@ export function useWishlist() {
         let newWishlist: string[]
         let isAdded: boolean
         
-        if (prev.includes(id)) {
+        // 使用Set去重，确保所有ID都是string格式
+        const wishlistSet = new Set(prev.map(String))
+        
+        if (wishlistSet.has(id)) {
           // 取消收藏
-          newWishlist = prev.filter((item) => item !== id)
+          wishlistSet.delete(id)
           isAdded = false
         } else {
           // 添加收藏
-          newWishlist = [...prev, id]
+          wishlistSet.add(id)
           isAdded = true
         }
+        
+        // 转换为数组（已经是string格式）
+        newWishlist = Array.from(wishlistSet)
 
-        // 保存到 localStorage
+        // 保存到 localStorage（统一为string数组）
         try {
           localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(newWishlist))
         } catch (error) {
