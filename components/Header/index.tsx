@@ -92,6 +92,16 @@ export default function Header() {
               装机中心
             </Link>
             <Link 
+              href="/products" 
+              className={`transition-colors ${
+                isActive('/products') 
+                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
+                  : 'text-gray-700 hover:text-blue-600'
+              }`}
+            >
+              产品分类
+            </Link>
+            <Link 
               href="/orders" 
               className={`transition-colors ${
                 isActive('/orders') 
@@ -100,16 +110,6 @@ export default function Header() {
               }`}
             >
               我的订单
-            </Link>
-            <Link 
-              href="/about" 
-              className={`transition-colors ${
-                isActive('/about') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              关于我们
             </Link>
             <Link 
               href="/help" 
@@ -320,6 +320,16 @@ export default function Header() {
                 装机中心
               </Link>
               <Link 
+                href="/products" 
+                className={`transition-colors py-2 ${
+                  isActive('/products') 
+                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
+                    : 'text-gray-700 hover:text-blue-600'
+                }`}
+              >
+                产品分类
+              </Link>
+              <Link 
                 href="/orders" 
                 className={`transition-colors py-2 ${
                   isActive('/orders') 
@@ -328,16 +338,6 @@ export default function Header() {
                 }`}
               >
                 我的订单
-              </Link>
-              <Link 
-                href="/about" 
-                className={`transition-colors py-2 ${
-                  isActive('/about') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                关于我们
               </Link>
               <Link 
                 href="/help" 
