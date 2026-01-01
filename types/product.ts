@@ -17,6 +17,8 @@ export interface SupabaseProduct {
   stock?: number | null
   badge?: string | null
   description?: string | null
+  is_deal?: boolean | null
+  condition?: 'used' | 'like_new' | 'new' | null
   created_at?: string | null
 }
 
@@ -47,6 +49,8 @@ export interface NormalizedProduct {
   // 状态
   stock: number
   badge?: '特价' | '热销' | '新品'
+  isDeal?: boolean
+  condition?: 'used' | 'like_new' | 'new'
   
   // 详情信息（数据库可能缺少这些字段，提供默认值）
   description: string
@@ -119,6 +123,8 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     reviews: dbProduct.reviews || 0,
     stock: dbProduct.stock || 0,
     badge: badge,
+    isDeal: dbProduct.is_deal || false,
+    condition: dbProduct.condition || undefined,
     description: dbProduct.description || '暂无描述',
     features: features,
     specs: {}, // 数据库中没有 specs，使用空对象

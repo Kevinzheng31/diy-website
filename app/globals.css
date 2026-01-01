@@ -109,3 +109,243 @@ input[type="range"]::-moz-range-thumb:hover {
   background: #1d4ed8;
 }
 
+/* 特惠商品卡片动画效果 - 炫酷渐变流动边框 */
+@keyframes gradient-border {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes pulse-glow {
+  0% {
+    box-shadow: 0 0 0 rgba(236, 72, 153, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(236, 72, 153, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 rgba(236, 72, 153, 0.4);
+  }
+}
+
+.deal-gradient-border {
+  position: relative !important;
+  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4) !important;
+  background-size: 300% 300% !important;
+  animation: gradient-border 4s linear infinite !important;
+  border-radius: 14px !important;
+  padding: 6px !important;
+  transition: all 0.25s ease !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.25) !important;
+}
+
+.deal-gradient-border:hover {
+  transform: scale(1.05) !important;
+  box-shadow: 0 18px 40px rgba(99, 102, 241, 0.35) !important;
+}
+
+.deal-gradient-border > * {
+  background: white !important;
+  border-radius: calc(14px - 6px) !important;
+}
+
+.deal-badge {
+  position: absolute !important;
+  top: 10px !important;
+  left: 10px !important;
+  background: linear-gradient(135deg, #ec4899, #f43f5e) !important;
+  color: white !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  font-size: 0.75rem !important;
+  animation: pulse-glow 1.8s ease-in-out infinite !important;
+  box-shadow: 0 2px 8px rgba(236, 72, 153, 0.4) !important;
+  z-index: 10 !important;
+}
+
+/* 超级特惠页面 Banner 动画 */
+@keyframes banner-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.deals-banner {
+  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4);
+  background-size: 300% 300%;
+  animation: banner-flow 10s ease infinite;
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 32px;
+  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
+  position: relative;
+  overflow: hidden;
+}
+
+.deals-banner-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.deals-banner-text {
+  flex: 1;
+}
+
+.deals-banner-title {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: #1f2937;
+  margin-bottom: 8px;
+  line-height: 1.2;
+}
+
+.deals-banner-subtitle {
+  font-size: 1.125rem;
+  color: #374151;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+
+.deals-banner-icon {
+  flex-shrink: 0;
+  width: 120px;
+  height: 120px;
+  opacity: 0.9;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .deals-banner {
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .deals-banner-content {
+    flex-direction: column;
+    text-align: center;
+    gap: 16px;
+  }
+
+  .deals-banner-title {
+    font-size: 2rem;
+  }
+
+  .deals-banner-subtitle {
+    font-size: 1rem;
+  }
+
+  .deals-banner-icon {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+/* 超级特惠按钮样式 */
+@keyframes button-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.deals-button {
+  display: inline-block;
+  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4);
+  background-size: 250% 250%;
+  color: white;
+  font-weight: 600;
+  padding: 12px 28px;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.25);
+  transition: all 0.25s ease;
+  animation: button-flow 8s linear infinite;
+  text-decoration: none;
+  font-size: 1rem;
+  cursor: pointer;
+  border: none;
+  margin-top: 16px;
+}
+
+.deals-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 12px 30px rgba(99, 102, 241, 0.45);
+  filter: brightness(1.1);
+}
+
+.deals-button:active {
+  transform: scale(0.98);
+}
+
+/* 响应式：移动端按钮居中 */
+@media (max-width: 768px) {
+  .deals-button {
+    display: block;
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+    margin-top: 16px;
+  }
+}
+
+/* 导航栏中的超级特惠按钮样式 */
+.nav-deals-button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6, #a855f7);
+  color: white !important;
+  font-weight: 600;
+  transition: all 0.25s ease;
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.25);
+  text-decoration: none;
+  display: inline-block;
+}
+
+.nav-deals-button:hover {
+  transform: scale(1.05);
+  filter: brightness(1.08);
+  box-shadow: 0 10px 22px rgba(99, 102, 241, 0.35);
+}
+
+.nav-deals-active {
+  background: linear-gradient(90deg, #ec4899, #f43f5e, #fb7185) !important;
+  box-shadow: 0 10px 24px rgba(236, 72, 153, 0.35) !important;
+}
+
+.nav-deals-active:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 12px 28px rgba(236, 72, 153, 0.45) !important;
+}
+
+/* 移动端菜单中的按钮样式调整 */
+@media (max-width: 768px) {
+  .nav-deals-button {
+    margin: 0.5rem 0;
+    text-align: center;
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+

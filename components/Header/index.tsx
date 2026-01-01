@@ -74,14 +74,12 @@ export default function Header() {
               首页
             </Link>
             <Link 
-              href="/products" 
-              className={`transition-colors ${
-                isActive('/products') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
+              href="/deals" 
+              className={`nav-deals-button ${
+                isActive('/deals') ? 'nav-deals-active' : ''
               }`}
             >
-              产品分类
+              超级特惠
             </Link>
             <Link 
               href="/build-center" 
@@ -104,14 +102,14 @@ export default function Header() {
               我的订单
             </Link>
             <Link 
-              href="/wishlist" 
+              href="/about" 
               className={`transition-colors ${
-                isActive('/wishlist') 
+                isActive('/about') 
                   ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
                   : 'text-gray-700 hover:text-blue-600'
               }`}
             >
-              收藏
+              关于我们
             </Link>
             <Link 
               href="/help" 
@@ -122,16 +120,6 @@ export default function Header() {
               }`}
             >
               帮助中心
-            </Link>
-            <Link 
-              href="/about" 
-              className={`transition-colors ${
-                isActive('/about') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              关于我们
             </Link>
           </nav>
 
@@ -314,14 +302,12 @@ export default function Header() {
                 首页
               </Link>
               <Link 
-                href="/products" 
-                className={`transition-colors py-2 ${
-                  isActive('/products') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
+                href="/deals" 
+                className={`nav-deals-button ${
+                  isActive('/deals') ? 'nav-deals-active' : ''
                 }`}
               >
-                产品分类
+                超级特惠
               </Link>
               <Link 
                 href="/build-center" 
@@ -344,14 +330,14 @@ export default function Header() {
                 我的订单
               </Link>
               <Link 
-                href="/wishlist" 
+                href="/about" 
                 className={`transition-colors py-2 ${
-                  isActive('/wishlist') 
+                  isActive('/about') 
                     ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
                     : 'text-gray-700 hover:text-blue-600'
                 }`}
               >
-                收藏
+                关于我们
               </Link>
               <Link 
                 href="/help" 
@@ -362,16 +348,6 @@ export default function Header() {
                 }`}
               >
                 帮助中心
-              </Link>
-              <Link 
-                href="/about" 
-                className={`transition-colors py-2 ${
-                  isActive('/about') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                关于我们
               </Link>
               <div className="pt-4 border-t space-y-2">
                 {isAuthHydrated && (

@@ -4,9 +4,6 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
-import { useAuth } from '@/store/authStore'
-import { useWishlist } from '@/hooks/useWishlist'
-import { useToast } from '@/components/Toast/ToastContext'
 import { formatPriceUSD } from '@/utils/price'
 
 interface ProductInfoProps {
@@ -37,12 +34,8 @@ export default function ProductInfo({
   const router = useRouter()
   const { addToCart } = useCart()
   const requireAuth = useRequireAuth()
-  const { currentUser, isHydrated: isAuthHydrated } = useAuth()
-  const { isFavorite, toggleFavorite, isHydrated: isWishlistHydrated } = useWishlist()
-  const { showToast: showToastMessage } = useToast()
   const [showToast, setShowToast] = useState(false)
   const discount = Math.round(((originalPrice - currentPrice) / originalPrice) * 100)
-  const isFav = isFavorite(id)
 
   // Toast 自动消失
   useEffect(() => {
@@ -82,52 +75,8 @@ export default function ProductInfo({
         <span>{category}</span>
       </div>
 
-      {/* 产品名称和收藏按钮 */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-gray-900 flex-1">{name}</h1>
-        {/* 收藏按钮 */}
-        {isWishlistHydrated && (
-          <button
-            onClick={() => {
-              // 检查登录状态
-              if (!isAuthHydrated) {
-                return // 等待认证状态加载完成
-              }
-              
-              if (!currentUser) {
-                // 未登录，提示并跳转到登录页
-                showToastMessage('请先登录后再进行收藏', 'error')
-                const currentPath = window.location.pathname
-                router.push(`/login?redirect=${encodeURIComponent(currentPath)}`)
-                return
-              }
-              
-              // 已登录，执行收藏操作
-              toggleFavorite(id)
-            }}
-            className="ml-4 w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-all duration-200 hover:scale-110"
-            title={isFav ? '已收藏（点击取消）' : '加入收藏'}
-          >
-            <svg
-              className={`w-6 h-6 transition-all duration-200 ${
-                isFav
-                  ? 'text-yellow-400 fill-yellow-400 scale-110'
-                  : 'text-gray-400 hover:text-yellow-400'
-              }`}
-              fill={isFav ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-              />
-            </svg>
-          </button>
-        )}
-      </div>
+      {/* 产品名称 */}
+      <h1 className="text-3xl font-bold text-gray-900">{name}</h1>
 
       {/* 评分 */}
       <div className="flex items-center space-x-4">
