@@ -218,11 +218,14 @@ export default function EditProductPage() {
     setIsSaving(true)
 
     try {
-      // 构建更新数据（category_id 已经在验证中确保不为空）
+      // 构建更新数据
+      // 处理 category_id：空字符串转换为 null，否则使用 trim 后的值
+      const categoryId = formData.category_id.trim() || null
+      
       const updateData: UpdateProductData = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
-        category_id: formData.category_id.trim(), // 必填：保存 category_id (UUID)
+        category_id: categoryId, // 保存 category_id (UUID) 或 null
         brand: formData.brand.trim() || null,
         price_original: formData.price_original.trim()
           ? parseFloat(formData.price_original)
@@ -231,6 +234,8 @@ export default function EditProductPage() {
         stock: parseInt(formData.stock),
         status: formData.status,
       }
+      
+      console.log('提交更新数据，category_id:', categoryId)
 
       // 调用 Supabase 更新
       const updatedProduct = await updateProduct(id, updateData)

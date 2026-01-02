@@ -174,11 +174,14 @@ export default function NewProductPage() {
     setIsLoading(true)
 
     try {
-      // 构建提交数据（category_id 已经在验证中确保不为空）
+      // 构建提交数据
+      // 处理 category_id：空字符串转换为 null，否则使用 trim 后的值
+      const categoryId = formData.category_id.trim() || null
+      
       const productData: CreateProductData = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
-        category_id: formData.category_id.trim(), // 必填：保存 category_id (UUID)
+        category_id: categoryId, // 保存 category_id (UUID) 或 null
         price_original: formData.price_original.trim()
           ? parseFloat(formData.price_original)
           : null,
@@ -188,6 +191,8 @@ export default function NewProductPage() {
         image_url: null, // 暂时不处理图片
         specs: null, // 暂时不处理规格
       }
+      
+      console.log('提交商品数据，category_id:', categoryId)
 
       // 调用 Supabase 插入数据
       const createdProduct = await createProduct(productData)

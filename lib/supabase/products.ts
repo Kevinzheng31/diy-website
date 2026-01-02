@@ -147,7 +147,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
 export interface CreateProductData {
   name: string
   description?: string | null
-  category_id: string  // 必填：categories 表的外键（UUID）
+  category_id: string | null  // categories 表的外键（UUID），允许为 null
   price_original?: number | null
   price_current?: number | null
   stock: number
@@ -158,13 +158,30 @@ export interface CreateProductData {
 
 export async function createProduct(productData: CreateProductData): Promise<Product> {
   try {
-    // 确保 category_id 被包含在插入数据中
-    const insertData = {
-      ...productData,
-      category_id: productData.category_id, // 明确包含 category_id
+    // 处理 category_id：空字符串转换为 null，确保 UUID 格式正确
+    let categoryId: string | null = productData.category_id
+    if (categoryId && typeof categoryId === 'string') {
+      categoryId = categoryId.trim()
+      if (categoryId === '') {
+        categoryId = null
+      }
+    }
+    
+    // 构建插入数据，明确包含 category_id
+    const insertData: any = {
+      name: productData.name,
+      description: productData.description || null,
+      category_id: categoryId, // 明确包含 category_id（UUID 或 null）
+      price_original: productData.price_original || null,
+      price_current: productData.price_current || null,
+      stock: productData.stock,
+      status: productData.status,
+      image_url: productData.image_url || null,
+      specs: productData.specs || null,
     }
     
     console.log('创建商品，插入数据:', JSON.stringify(insertData, null, 2))
+    console.log('category_id 值:', categoryId, '类型:', typeof categoryId)
     
     // 先插入数据
     const { data: insertedData, error: insertError } = await supabase
@@ -304,7 +321,7 @@ export async function getProductById(id: string): Promise<Product | null> {
 export interface UpdateProductData {
   name?: string
   description?: string | null
-  category_id: string  // 必填：categories 表的外键（UUID）
+  category_id: string | null  // categories 表的外键（UUID），允许为 null
   brand?: string | null
   price_original?: number | null
   price_current?: number | null
@@ -316,13 +333,32 @@ export interface UpdateProductData {
 
 export async function updateProduct(id: string, productData: UpdateProductData): Promise<Product> {
   try {
-    // 确保 category_id 被包含在更新数据中
-    const updateData = {
-      ...productData,
-      category_id: productData.category_id, // 明确包含 category_id
+    // 处理 category_id：空字符串转换为 null，确保 UUID 格式正确
+    let categoryId: string | null = productData.category_id
+    if (categoryId !== undefined && categoryId !== null && typeof categoryId === 'string') {
+      categoryId = categoryId.trim()
+      if (categoryId === '') {
+        categoryId = null
+      }
     }
     
+    // 构建更新数据，明确包含 category_id
+    const updateData: any = {}
+    
+    // 只包含有值的字段
+    if (productData.name !== undefined) updateData.name = productData.name
+    if (productData.description !== undefined) updateData.description = productData.description || null
+    if (productData.category_id !== undefined) updateData.category_id = categoryId // 明确包含 category_id（UUID 或 null）
+    if (productData.brand !== undefined) updateData.brand = productData.brand || null
+    if (productData.price_original !== undefined) updateData.price_original = productData.price_original || null
+    if (productData.price_current !== undefined) updateData.price_current = productData.price_current || null
+    if (productData.stock !== undefined) updateData.stock = productData.stock
+    if (productData.status !== undefined) updateData.status = productData.status
+    if (productData.image_url !== undefined) updateData.image_url = productData.image_url || null
+    if (productData.specs !== undefined) updateData.specs = productData.specs || null
+    
     console.log('更新商品，ID:', id, '更新数据:', JSON.stringify(updateData, null, 2))
+    console.log('category_id 值:', categoryId, '类型:', typeof categoryId)
     
     // 先更新数据
     const { data: updatedData, error: updateError } = await supabase
