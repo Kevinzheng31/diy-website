@@ -76,7 +76,6 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         image_url,
         specs,
         created_at,
-        updated_at,
         categories!inner (
           id,
           name
@@ -170,8 +169,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
         status,
         image_url,
         specs,
-        created_at,
-        updated_at
+        created_at
       `)
       .single()
 
@@ -212,7 +210,6 @@ export async function getProductById(id: string): Promise<Product | null> {
         image_url,
         specs,
         created_at,
-        updated_at,
         categories!inner (
           id,
           name
@@ -278,8 +275,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
         status,
         image_url,
         specs,
-        created_at,
-        updated_at
+        created_at
       `)
       .single()
 
