@@ -142,14 +142,16 @@ export async function GET(request: NextRequest) {
       data: processedData,
       error: null
     })
-  } catch (error) {
+  } catch (error: unknown) {
     // 捕获其他错误
     console.error('❌ API 路由错误:', error)
+    const err = error as { message?: string; hint?: string }
     return NextResponse.json(
       { 
         data: null,
         error: {
-          message: error instanceof Error ? error.message : '未知错误'
+          message: err.message ?? '服务器错误，请稍后再试',
+          hint: err.hint || '请检查 Supabase 表是否存在，以及 RLS 是否配置正确'
         }
       },
       { status: 500 }

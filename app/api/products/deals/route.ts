@@ -56,36 +56,21 @@ export async function GET(request: Request) {
     //   // condition 字段不存在，不再过滤
     // }
 
-    const error = null // 过滤后没有错误
-
-    // 处理查询错误
-    if (error) {
-      console.error('Supabase 查询错误:', error)
-      return NextResponse.json(
-        { 
-          data: null,
-          error: {
-            message: error.message,
-            hint: error.hint || '请检查 Supabase 表是否存在，以及 RLS 策略是否正确配置'
-          }
-        },
-        { status: 500 }
-      )
-    }
-
     // 正常返回数据（即使为空数组也是正常情况，不是错误）
     // 空数组表示没有符合条件的特惠商品，应该显示空状态提示
     return NextResponse.json({
       data: data || [],
       error: null
     })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('API 路由错误:', error)
+    const err = error as { message?: string; hint?: string }
     return NextResponse.json(
       { 
         data: null,
         error: {
-          message: error instanceof Error ? error.message : '未知错误'
+          message: err.message ?? '服务器错误，请稍后再试',
+          hint: err.hint || '请检查 Supabase 表是否存在，以及 RLS 是否配置正确'
         }
       },
       { status: 500 }
