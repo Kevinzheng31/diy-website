@@ -158,9 +158,18 @@ export interface CreateProductData {
 
 export async function createProduct(productData: CreateProductData): Promise<Product> {
   try {
-    const { data, error } = await supabase
+    // 确保 category_id 被包含在插入数据中
+    const insertData = {
+      ...productData,
+      category_id: productData.category_id, // 明确包含 category_id
+    }
+    
+    console.log('创建商品，插入数据:', JSON.stringify(insertData, null, 2))
+    
+    // 先插入数据
+    const { data: insertedData, error: insertError } = await supabase
       .from('products')
-      .insert([productData])
+      .insert([insertData])
       .select(`
         id,
         name,
@@ -177,12 +186,56 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
       `)
       .single()
 
-    if (error) {
-      console.error('创建商品失败:', error)
-      throw error
+    if (insertError) {
+      console.error('创建商品失败:', insertError)
+      console.error('错误详情:', JSON.stringify(insertError, null, 2))
+      throw insertError
     }
 
-    return data
+    console.log('商品插入成功，插入的数据:', JSON.stringify(insertedData, null, 2))
+
+    // 重新查询以获取 JOIN categories 的数据
+    const { data: fullData, error: queryError } = await supabase
+      .from('products')
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        categories!inner (
+          id,
+          name
+        )
+      `)
+      .eq('id', insertedData.id)
+      .maybeSingle()
+
+    if (queryError) {
+      console.error('查询新创建的商品失败:', queryError)
+      // 即使查询失败，也返回插入的数据
+      return insertedData
+    }
+
+    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
+    if (fullData && fullData.categories && Array.isArray(fullData.categories) && fullData.categories.length > 0) {
+      const result = {
+        ...fullData,
+        category: fullData.categories[0],
+      }
+      console.log('商品创建成功，返回完整数据:', JSON.stringify(result, null, 2))
+      return result
+    }
+
+    console.log('商品创建成功，返回数据:', JSON.stringify(insertedData, null, 2))
+    return insertedData
   } catch (error) {
     console.error('createProduct 错误:', error)
     throw error
@@ -263,9 +316,18 @@ export interface UpdateProductData {
 
 export async function updateProduct(id: string, productData: UpdateProductData): Promise<Product> {
   try {
-    const { data, error } = await supabase
+    // 确保 category_id 被包含在更新数据中
+    const updateData = {
+      ...productData,
+      category_id: productData.category_id, // 明确包含 category_id
+    }
+    
+    console.log('更新商品，ID:', id, '更新数据:', JSON.stringify(updateData, null, 2))
+    
+    // 先更新数据
+    const { data: updatedData, error: updateError } = await supabase
       .from('products')
-      .update(productData)
+      .update(updateData)
       .eq('id', id)
       .select(`
         id,
@@ -283,12 +345,56 @@ export async function updateProduct(id: string, productData: UpdateProductData):
       `)
       .single()
 
-    if (error) {
-      console.error('更新失败', error)
-      throw error
+    if (updateError) {
+      console.error('更新失败', updateError)
+      console.error('错误详情:', JSON.stringify(updateError, null, 2))
+      throw updateError
     }
 
-    return data
+    console.log('商品更新成功，更新的数据:', JSON.stringify(updatedData, null, 2))
+
+    // 重新查询以获取 JOIN categories 的数据
+    const { data: fullData, error: queryError } = await supabase
+      .from('products')
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        categories!inner (
+          id,
+          name
+        )
+      `)
+      .eq('id', id)
+      .maybeSingle()
+
+    if (queryError) {
+      console.error('查询更新后的商品失败:', queryError)
+      // 即使查询失败，也返回更新的数据
+      return updatedData
+    }
+
+    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
+    if (fullData && fullData.categories && Array.isArray(fullData.categories) && fullData.categories.length > 0) {
+      const result = {
+        ...fullData,
+        category: fullData.categories[0],
+      }
+      console.log('商品更新成功，返回完整数据:', JSON.stringify(result, null, 2))
+      return result
+    }
+
+    console.log('商品更新成功，返回数据:', JSON.stringify(updatedData, null, 2))
+    return updatedData
   } catch (error) {
     console.error('updateProduct 错误:', error)
     throw error
