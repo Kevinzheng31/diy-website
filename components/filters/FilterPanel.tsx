@@ -28,7 +28,6 @@ const SORT_OPTIONS = [
   { value: '', label: '默认排序' },
   { value: 'price-asc', label: '价格：从低到高' },
   { value: 'price-desc', label: '价格：从高到低' },
-  { value: 'rating-desc', label: '评分：从高到低' },
   { value: 'newest', label: '最新上架' }
 ]
 
@@ -215,10 +214,6 @@ export default function FilterPanel({
     updateParams({ badge: updated.length > 0 ? updated : undefined })
   }
 
-  // 处理评分变化
-  const handleRatingChange = (value: string) => {
-    updateParams({ rating: value || undefined })
-  }
 
   // 处理现货切换
   const handleInStockToggle = (checked: boolean) => {
@@ -262,7 +257,6 @@ export default function FilterPanel({
     (currentParams.category && currentParams.category.length > 0) ||
     (currentParams.brand && currentParams.brand.length > 0) ||
     (currentParams.badge && currentParams.badge.length > 0) ||
-    currentParams.rating ||
     currentParams.inStock === 'true' ||
     currentParams.sort
   )
@@ -394,20 +388,6 @@ export default function FilterPanel({
         </div>
       </div>
 
-      {/* 评分 */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <label className="block text-sm font-medium text-gray-700 mb-2">最低评分</label>
-        <select
-          value={currentParams.rating || ''}
-          onChange={(e) => handleRatingChange(e.target.value)}
-          className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="">不限</option>
-          <option value="4">4 星及以上</option>
-          <option value="4.5">4.5 星及以上</option>
-          <option value="5">5 星</option>
-        </select>
-      </div>
 
       {/* 是否现货 */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">

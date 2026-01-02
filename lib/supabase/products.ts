@@ -4,16 +4,28 @@
 import { supabase } from '@/lib/supabaseClient'
 
 // 商品基础数据结构（对应 Supabase products 表）
+// 注意：products.category 字段已删除，分类信息通过 category_id JOIN categories 表获取
 export interface Product {
   id: string
   name: string
-  category: string
-  price: number
+  description?: string | null
+  category_id: string  // categories 表的外键（NOT NULL）
+  brand?: string | null
+  price_original?: number | null
+  price_current?: number | null
   stock: number
-  is_deal: boolean
+  status: 'active' | 'hidden' | 'disabled'
+  image_url?: string | null
+  specs?: Record<string, any> | null
   created_at?: string
   updated_at?: string
-  [key: string]: any // 允许其他字段
+  // JOIN categories 表的数据（可选）
+  category?: {
+    id: string
+    name: string
+    slug?: string
+  }
+  [key: string]: any // 允许其他字段（向后兼容）
 }
 
 // 统计信息接口
@@ -24,25 +36,288 @@ export interface ProductStats {
 }
 
 /**
- * 获取所有商品
- * @returns 商品列表
+ * 获取商品列表（支持分页和搜索）
+ * @param options 查询选项
+ * @returns 商品列表和总数
  */
-export async function getProducts(): Promise<Product[]> {
+export interface GetProductsOptions {
+  page?: number // 页码，从1开始
+  pageSize?: number // 每页数量
+  search?: string // 搜索关键词（按名称模糊搜索）
+}
+
+export interface GetProductsResult {
+  data: Product[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export async function getProducts(options: GetProductsOptions = {}): Promise<GetProductsResult> {
   try {
-    const { data, error } = await supabase
+    const { page = 1, pageSize = 10, search } = options
+    
+    // 构建查询：JOIN categories 表获取分类信息
+    // 注意：products.category 字段已删除，只使用 category_id
+    let query = supabase
       .from('products')
-      .select('*')
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        updated_at,
+        categories!category_id (
+          id,
+          name,
+          slug
+        )
+      `, { count: 'exact' })
       .order('created_at', { ascending: false })
+
+    // 如果有关键词，添加搜索条件
+    if (search && search.trim()) {
+      query = query.ilike('name', `%${search.trim()}%`)
+    }
+
+    // 分页
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+    query = query.range(from, to)
+
+    const { data, error, count } = await query
 
     if (error) {
       console.error('获取商品列表失败:', error)
+      console.error('错误详情:', JSON.stringify(error, null, 2))
       throw error
     }
 
-    return data || []
+    const total = count || 0
+    const totalPages = Math.ceil(total / pageSize)
+
+    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
+    const processedData = (data || []).map((product: any) => {
+      if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
+        return {
+          ...product,
+          category: product.categories[0], // 转换为单个对象
+        }
+      }
+      return product
+    })
+
+    return {
+      data: processedData || [],
+      total,
+      page,
+      pageSize,
+      totalPages,
+    }
   } catch (error) {
     console.error('getProducts 错误:', error)
-    return []
+    // 返回错误信息，方便调试
+    if (error instanceof Error) {
+      console.error('错误消息:', error.message)
+      console.error('错误堆栈:', error.stack)
+    }
+    return {
+      data: [],
+      total: 0,
+      page: options.page || 1,
+      pageSize: options.pageSize || 10,
+      totalPages: 0,
+    }
+  }
+}
+
+/**
+ * 创建新商品
+ * @param productData 商品数据（不包含 id, created_at, updated_at）
+ * @returns 创建的商品对象
+ */
+export interface CreateProductData {
+  name: string
+  description?: string | null
+  category_id: string  // 必填：categories 表的外键（UUID）
+  price_original?: number | null
+  price_current?: number | null
+  stock: number
+  status: 'active' | 'hidden'
+  image_url?: string | null
+  specs?: Record<string, any> | null
+}
+
+export async function createProduct(productData: CreateProductData): Promise<Product> {
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .insert([productData])
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        updated_at
+      `)
+      .single()
+
+    if (error) {
+      console.error('创建商品失败:', error)
+      throw error
+    }
+
+    return data
+  } catch (error) {
+    console.error('createProduct 错误:', error)
+    throw error
+  }
+}
+
+/**
+ * 根据 ID 获取单个商品
+ * @param id 商品 ID
+ * @returns 商品对象，如果不存在返回 null
+ */
+export async function getProductById(id: string): Promise<Product | null> {
+  try {
+    console.log('加载商品', id)
+    // JOIN categories 表获取分类信息
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        updated_at,
+        categories!category_id (
+          id,
+          name,
+          slug
+        )
+      `)
+      .eq('id', id)
+      .maybeSingle()
+
+    if (error) {
+      console.error('获取商品失败:', error)
+      throw error
+    }
+
+    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
+    if (data && data.categories && Array.isArray(data.categories) && data.categories.length > 0) {
+      return {
+        ...data,
+        category: data.categories[0],
+      }
+    }
+
+    return data
+  } catch (error) {
+    console.error('getProductById 错误:', error)
+    throw error
+  }
+}
+
+/**
+ * 更新商品
+ * @param id 商品 ID
+ * @param productData 要更新的商品数据
+ * @returns 更新后的商品对象
+ */
+export interface UpdateProductData {
+  name?: string
+  description?: string | null
+  category_id: string  // 必填：categories 表的外键（UUID）
+  brand?: string | null
+  price_original?: number | null
+  price_current?: number | null
+  stock?: number
+  status?: 'active' | 'hidden' | 'disabled'
+  image_url?: string | null
+  specs?: Record<string, any> | null
+}
+
+export async function updateProduct(id: string, productData: UpdateProductData): Promise<Product> {
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .update(productData)
+      .eq('id', id)
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        updated_at
+      `)
+      .single()
+
+    if (error) {
+      console.error('更新失败', error)
+      throw error
+    }
+
+    return data
+  } catch (error) {
+    console.error('updateProduct 错误:', error)
+    throw error
+  }
+}
+
+/**
+ * 删除商品
+ * @param id 商品 ID
+ * @returns Promise<void>
+ */
+export async function deleteProduct(id: string): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id)
+
+    if (error) {
+      console.error('删除商品失败:', error)
+      throw error
+    }
+  } catch (error) {
+    console.error('deleteProduct 错误:', error)
+    throw error
   }
 }
 
@@ -51,49 +326,67 @@ export async function getProducts(): Promise<Product[]> {
  * @returns 统计信息对象
  */
 export async function getProductStats(): Promise<ProductStats> {
+  let totalProducts = 0
+  let totalDeals = 0
+  let totalCategories = 0
+
+  // 1. 查询商品总数
   try {
-    // 获取所有商品
-    const { data: products, error } = await supabase
+    const { count, error } = await supabase
       .from('products')
-      .select('id, category, is_deal')
+      .select('*', { count: 'exact', head: true })
 
     if (error) {
-      console.error('获取商品统计失败:', error)
-      throw error
-    }
-
-    if (!products || products.length === 0) {
-      return {
-        totalProducts: 0,
-        totalDeals: 0,
-        totalCategories: 0,
-      }
-    }
-
-    // 计算统计信息
-    const totalProducts = products.length
-    const totalDeals = products.filter((p) => p.is_deal === true).length
-    
-    // 去重统计分类
-    const uniqueCategories = new Set(
-      products
-        .map((p) => p.category)
-        .filter((cat) => cat != null && cat !== '')
-    )
-    const totalCategories = uniqueCategories.size
-
-    return {
-      totalProducts,
-      totalDeals,
-      totalCategories,
+      console.error('获取商品总数失败:', error)
+    } else {
+      totalProducts = count || 0
     }
   } catch (error) {
-    console.error('getProductStats 错误:', error)
-    return {
-      totalProducts: 0,
-      totalDeals: 0,
-      totalCategories: 0,
+    console.error('查询商品总数错误:', error)
+  }
+
+  // 2. 查询特惠商品数量（price_original > price_current）
+  // 注意：is_deal 字段在数据库中不存在，已删除
+  // 注意：Supabase 不支持在 where 条件中直接比较两个字段，需要获取数据后过滤
+  // 这里使用 head: true 和 count 无法实现，所以需要获取数据后过滤
+  try {
+    const { data: products, error } = await supabase
+      .from('products')
+      .select('price_original, price_current', { count: 'exact', head: false })
+
+    if (error) {
+      console.error('获取特惠商品数量失败:', error)
+    } else if (products) {
+      // 统计特惠商品：price_original > price_current（仅通过价格判断，不再使用 is_deal）
+      totalDeals = products.filter(
+        (p) => 
+          p.price_original != null && p.price_current != null && p.price_original > p.price_current
+      ).length
     }
+  } catch (error) {
+    console.error('查询特惠商品数量错误:', error)
+  }
+
+  // 3. 查询分类数量（从 categories 表统计）
+  try {
+    const { count, error } = await supabase
+      .from('categories')
+      .select('*', { count: 'exact', head: true })
+
+    if (error) {
+      console.error('获取分类数量失败:', error)
+      // 如果 categories 表不存在或查询失败，totalCategories 保持为 0
+    } else {
+      totalCategories = count || 0
+    }
+  } catch (error) {
+    console.error('查询分类数量错误:', error)
+  }
+
+  return {
+    totalProducts,
+    totalDeals,
+    totalCategories,
   }
 }
 

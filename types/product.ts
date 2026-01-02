@@ -3,23 +3,35 @@
 /**
  * Supabase 数据库返回的产品数据格式（snake_case）
  * 支持 ID 为字符串（UUID）或数字
+ * 支持 JOIN categories 表获取分类信息
+ * 
+ * 注意：products.category 字段已删除，所有分类信息通过 category_id JOIN categories 表获取
  */
 export interface SupabaseProduct {
   id: string | number
   name: string
   brand?: string | null
-  category?: string | null
+  category_id: string  // categories 表的外键（NOT NULL）
+  category?: string | null  // 从 API 返回时，值为 categories.name（用于前端显示）
+  category_slug?: string | null  // 从 categories 表 JOIN 获取的 slug（API 返回时）
   image?: string | null
+  image_url?: string | null  // 数据库字段名
   original_price?: number | null
+  price_original?: number | null  // 数据库字段名
   current_price?: number | null
-  rating?: number | null
-  reviews?: number | null
+  price_current?: number | null  // 数据库字段名
+  // reviews 字段在数据库中不存在，已删除
   stock?: number | null
-  badge?: string | null
   description?: string | null
-  is_deal?: boolean | null
-  condition?: 'used' | 'like_new' | 'new' | null
+  // is_deal 字段在数据库中不存在，已删除
+  // condition 字段在数据库中不存在，已删除
   created_at?: string | null
+  // JOIN categories 表的数据
+  categories?: Array<{
+    id: string
+    name: string
+    slug: string
+  }> | null
 }
 
 /**
@@ -42,15 +54,15 @@ export interface NormalizedProduct {
   originalPrice: number
   currentPrice: number
   
-  // 评价
-  rating: number
-  reviews: number
+  // 评价（数据库中不存在这些字段，使用默认值）
+  rating: number  // 数据库中没有，固定为 0
+  reviews: number  // 数据库中没有，固定为 0
   
   // 状态
   stock: number
-  badge?: '特价' | '热销' | '新品'
-  isDeal?: boolean
-  condition?: 'used' | 'like_new' | 'new'
+  badge?: '特价' | '热销' | '新品'  // 数据库中没有，固定为 undefined
+  isDeal?: boolean  // 数据库中没有，通过 price_original > price_current 计算
+  condition?: 'used' | 'like_new' | 'new'  // 数据库中没有，固定为 undefined
   
   // 详情信息（数据库可能缺少这些字段，提供默认值）
   description: string
@@ -68,8 +80,18 @@ export interface NormalizedProduct {
  * @returns 规范化后的产品数据
  */
 export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct {
-  // 处理主图：如果数据库有 image，用于列表页和详情页第一张
-  const mainImage = dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image'
+  // 处理主图：优先使用 image_url，其次使用 image
+  const mainImage = dbProduct.image_url || dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image'
+  
+  // 处理分类：从 categories JOIN 数据获取分类名称
+  // 注意：products.category 字段已删除，所有分类信息通过 category_id JOIN categories 表获取
+  let categoryName = '未分类'
+  if (dbProduct.categories && Array.isArray(dbProduct.categories) && dbProduct.categories.length > 0) {
+    categoryName = dbProduct.categories[0].name
+  } else if (dbProduct.category) {
+    // API 返回的数据中可能已经包含 category 字段（值为 categories.name）
+    categoryName = dbProduct.category
+  }
   
   // 生成多图数组：数据库只有单图，将其作为第一张，再添加一些占位图
   const images: string[] = [mainImage]
@@ -79,14 +101,7 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     images.push(dbProduct.image) // 第三张使用相同的图片
   }
   
-  // 处理 badge：转换为允许的类型
-  let badge: '特价' | '热销' | '新品' | undefined = undefined
-  if (dbProduct.badge) {
-    const badgeValue = dbProduct.badge.trim()
-    if (badgeValue === '特价' || badgeValue === '热销' || badgeValue === '新品') {
-      badge = badgeValue
-    }
-  }
+  // badge 字段已从数据库中移除，不再处理
   
   // 从 description 提取简单的 features（如果 description 包含换行或分隔符）
   const features: string[] = []
@@ -109,22 +124,27 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     features.push('值得信赖')
   }
   
+  // 处理价格：优先使用 price_* 字段，其次使用 *_price 字段
+  const originalPrice = dbProduct.price_original ?? dbProduct.original_price ?? 0
+  const currentPrice = dbProduct.price_current ?? dbProduct.current_price ?? 0
+
   // 返回规范化后的产品数据
   return {
     id: dbProduct.id,
     name: dbProduct.name || '未命名产品',
     brand: dbProduct.brand || '未知品牌',
-    category: dbProduct.category || '未分类',
+    category: categoryName, // 使用处理后的分类名称
     image: mainImage,
     images: images,
-    originalPrice: dbProduct.original_price || 0,
-    currentPrice: dbProduct.current_price || 0,
-    rating: dbProduct.rating || 0,
-    reviews: dbProduct.reviews || 0,
+    originalPrice: originalPrice,
+    currentPrice: currentPrice,
+    rating: 0, // rating 字段在数据库中不存在，固定为 0
+    reviews: 0, // reviews 字段在数据库中不存在，固定为 0
     stock: dbProduct.stock || 0,
-    badge: badge,
-    isDeal: dbProduct.is_deal || false,
-    condition: dbProduct.condition || undefined,
+    badge: undefined, // badge 字段在数据库中不存在，固定为 undefined
+    // isDeal 和 condition 字段在数据库中不存在，通过价格计算或使用默认值
+    isDeal: originalPrice > currentPrice && originalPrice > 0, // 通过价格判断是否为特惠
+    condition: undefined, // condition 字段在数据库中不存在，固定为 undefined
     description: dbProduct.description || '暂无描述',
     features: features,
     specs: {}, // 数据库中没有 specs，使用空对象

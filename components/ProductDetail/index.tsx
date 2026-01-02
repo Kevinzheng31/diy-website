@@ -31,7 +31,6 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             category={product.category}
             originalPrice={product.originalPrice}
             currentPrice={product.currentPrice}
-            rating={product.rating}
             reviews={product.reviews}
             stock={product.stock}
             badge={product.badge}

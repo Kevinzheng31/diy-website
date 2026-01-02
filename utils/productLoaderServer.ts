@@ -15,9 +15,27 @@ export async function loadProductFromDatabaseServer(id: string | number): Promis
   try {
     const { data, error } = await supabaseServer
       .from('products')
-      .select('*')
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        categories!category_id (
+          id,
+          name,
+          slug
+        )
+      `)
       .eq('id', id)  // Supabase 会自动处理字符串和数字类型
-      .single()
+      .maybeSingle()
 
     if (error || !data) {
       return null

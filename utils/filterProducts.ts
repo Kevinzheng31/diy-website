@@ -9,13 +9,13 @@ export interface FilterOptions {
   badges?: string[] // 标签：新品、热销、特价
   minRating?: string | number // 最低评分
   inStock?: boolean // 是否现货
-  sort?: 'price-asc' | 'price-desc' | 'rating-desc' | 'newest' | ''
+  sort?: 'price-asc' | 'price-desc' | 'newest' | ''
 }
 
 export function filterProducts(products: NormalizedProduct[], options: FilterOptions): NormalizedProduct[] {
   let result = [...products]
 
-  const { query, minPrice, maxPrice, categories, brands, badges, minRating, inStock, sort } = options
+  const { query, minPrice, maxPrice, categories, brands, badges, inStock, sort } = options
 
   // 搜索（标题/描述/分类）
   if (query && query.trim()) {
@@ -52,19 +52,8 @@ export function filterProducts(products: NormalizedProduct[], options: FilterOpt
     result = result.filter((p) => brands.includes(p.brand))
   }
 
-  // 标签（badge）
-  if (badges && badges.length > 0) {
-    result = result.filter((p) => p.badge && badges.includes(p.badge))
-  }
-
-  // 最低评分
-  if (minRating !== undefined && minRating !== '') {
-    const rating = typeof minRating === 'string' ? parseFloat(minRating) : minRating
-    if (!isNaN(rating)) {
-      result = result.filter((p) => p.rating >= rating)
-    }
-  }
-
+  // badge 字段已从数据库中移除，不再筛选
+  // rating 字段已从数据库中移除，不再筛选
   // 是否现货
   if (inStock !== undefined && inStock) {
     result = result.filter((p) => p.stock > 0)
@@ -75,14 +64,6 @@ export function filterProducts(products: NormalizedProduct[], options: FilterOpt
     result.sort((a, b) => a.currentPrice - b.currentPrice)
   } else if (sort === 'price-desc') {
     result.sort((a, b) => b.currentPrice - a.currentPrice)
-  } else if (sort === 'rating-desc') {
-    result.sort((a, b) => {
-      // 先按评分排序，评分相同按评价数排序
-      if (b.rating !== a.rating) {
-        return b.rating - a.rating
-      }
-      return b.reviews - a.reviews
-    })
   } else if (sort === 'newest') {
     // 按ID降序（假设ID越大越新）
     // 如果是字符串ID（UUID），转换为数字比较；如果是数字ID，直接比较

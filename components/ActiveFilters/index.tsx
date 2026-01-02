@@ -54,9 +54,6 @@ export default function ActiveFilters() {
           if (newParams.badge.length === 0) delete newParams.badge
         }
         break
-      case 'rating':
-        delete newParams.rating
-        break
       case 'inStock':
         delete newParams.inStock
         break
@@ -138,18 +135,7 @@ export default function ActiveFilters() {
         </span>
       ))}
 
-      {/* 评分 */}
-      {params.rating && (
-        <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
-          评分 ≥ {params.rating} 星
-          <button
-            onClick={() => removeFilter('rating')}
-            className="ml-1 hover:text-blue-600"
-          >
-            ×
-          </button>
-        </span>
-      )}
+      {/* rating 字段已从数据库中移除，不再显示评分筛选 */}
 
       {/* 现货 */}
       {params.inStock === 'true' && (
@@ -169,7 +155,6 @@ export default function ActiveFilters() {
         <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
           {params.sort === 'price-asc' && '价格：从低到高'}
           {params.sort === 'price-desc' && '价格：从高到低'}
-          {params.sort === 'rating-desc' && '评分：从高到低'}
           {params.sort === 'newest' && '最新上架'}
           <button
             onClick={() => removeFilter('sort')}

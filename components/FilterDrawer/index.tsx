@@ -83,7 +83,6 @@ export default function FilterDrawer({
     (tempParams.category && tempParams.category.length > 0) ||
     (tempParams.brand && tempParams.brand.length > 0) ||
     (tempParams.badge && tempParams.badge.length > 0) ||
-    tempParams.rating ||
     tempParams.inStock === 'true' ||
     tempParams.sort
   )

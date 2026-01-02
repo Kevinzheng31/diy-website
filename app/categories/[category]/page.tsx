@@ -5,10 +5,10 @@ import { useParams, useSearchParams } from 'next/navigation'
 import ProductCard from '@/components/ProductCard'
 import FilterDrawer from '@/components/FilterDrawer'
 import ActiveFilters from '@/components/ActiveFilters'
-import { getProductsByCategory } from '@/data/products'
 import { getCategoryByRoute } from '@/data/categoryMapping'
 import { filterProducts, extractBrands } from '@/utils/filterProducts'
 import { parseFilterParams } from '@/utils/urlParams'
+import { transformProduct, NormalizedProduct } from '@/types/product'
 import Link from 'next/link'
 
 function CategoryContent() {
@@ -16,6 +16,10 @@ function CategoryContent() {
   const searchParams = useSearchParams()
   const categoryRoute = params.category as string
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [allProductsInCategory, setAllProductsInCategory] = useState<NormalizedProduct[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [categoryInfo, setCategoryInfo] = useState<ReturnType<typeof getCategoryByRoute> | null>(null)
 
   // 监听来自 Header 的打开筛选 Drawer 事件
   useEffect(() => {
@@ -28,11 +32,58 @@ function CategoryContent() {
     }
   }, [])
 
-  // 1. 先检查分类是否存在
-  const categoryInfo = getCategoryByRoute(categoryRoute)
+  // 1. 检查分类是否存在
+  useEffect(() => {
+    const info = getCategoryByRoute(categoryRoute)
+    setCategoryInfo(info)
+    
+    // 如果分类存在，从 API 获取该分类下的商品
+    if (info) {
+      async function fetchCategoryProducts() {
+        try {
+          setLoading(true)
+          setError(null)
+          
+          console.log('🔍 加载分类商品，分类路由:', categoryRoute)
+          
+          // 使用分类的 dataSourceName 作为 slug（如果 categories 表的 slug 与 routeParam 一致）
+          // 或者直接使用 categoryRoute 作为 slug
+          const categorySlug = categoryRoute
+          
+          const response = await fetch(`/api/products?category=${encodeURIComponent(categorySlug)}`)
+          const result = await response.json()
 
-  // 2. 如果分类不存在，显示 404 页面
-  if (!categoryInfo) {
+          if (result.error) {
+            throw new Error(result.error.message || '获取分类商品失败')
+          }
+
+          if (result.data && Array.isArray(result.data)) {
+            console.log('✅ 分类商品加载成功，数量:', result.data.length)
+            // 转换数据格式
+            const transformedProducts = result.data.map(transformProduct)
+            setAllProductsInCategory(transformedProducts)
+            console.log('📦 转换后的商品数量:', transformedProducts.length)
+          } else {
+            console.warn('⚠️ 分类商品数据格式不正确:', result)
+            setAllProductsInCategory([])
+          }
+        } catch (err: any) {
+          console.error('❌ 获取分类商品失败:', err)
+          setError(err.message || '获取分类商品失败，请稍后重试')
+          setAllProductsInCategory([])
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      fetchCategoryProducts()
+    } else {
+      setLoading(false)
+    }
+  }, [categoryRoute])
+
+  // 如果分类不存在，显示 404 页面
+  if (!loading && !categoryInfo) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -53,8 +104,34 @@ function CategoryContent() {
   // 从 URL 参数解析筛选条件
   const filterParams = parseFilterParams(searchParams)
 
-  // 3. 获取该分类下的所有产品（基础数据）
-  const allProductsInCategory = getProductsByCategory(categoryInfo.dataSourceName)
+  // 加载状态
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">加载分类商品中...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // 错误状态
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600 mb-4">加载失败: {error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            重试
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   // 计算价格范围（用于滑块）
   const prices = allProductsInCategory.map((p) => p.currentPrice)
@@ -71,7 +148,7 @@ function CategoryContent() {
     categories: filterParams.category,
     brands: filterParams.brand,
     badges: filterParams.badge,
-    minRating: filterParams.rating,
+    // rating 字段已从数据库中移除，不再使用 minRating 筛选
     inStock: filterParams.inStock === 'true',
     sort: filterParams.sort as any
   })
@@ -89,8 +166,8 @@ function CategoryContent() {
           <div className="mb-6 flex items-center justify-between">
             <div>
               <div className="flex items-center space-x-3 mb-2">
-                <span className="text-4xl">{categoryInfo.icon}</span>
-                <h1 className="text-4xl font-bold text-gray-900">{categoryInfo.displayName}</h1>
+                <span className="text-4xl">{categoryInfo?.icon}</span>
+                <h1 className="text-4xl font-bold text-gray-900">{categoryInfo?.displayName || '分类'}</h1>
               </div>
               <p className="text-gray-600">
                 共找到 <span className="font-semibold text-blue-600">{filteredProducts.length}</span> 个产品
@@ -120,7 +197,6 @@ function CategoryContent() {
                     image={product.image}
                     originalPrice={product.originalPrice}
                     currentPrice={product.currentPrice}
-                    rating={product.rating}
                     reviews={product.reviews}
                     badge={product.badge}
                     link={`/products/${product.id}`}

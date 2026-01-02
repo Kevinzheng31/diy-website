@@ -1,23 +1,60 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { getProducts, Product } from '@/lib/supabase/products'
+import { getProducts, Product, GetProductsResult, deleteProduct } from '@/lib/supabase/products'
 
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<Product[]>([])
+  const router = useRouter()
+  const [result, setResult] = useState<GetProductsResult>({
+    data: [],
+    total: 0,
+    page: 1,
+    pageSize: 10,
+    totalPages: 0,
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('') // 输入框的本地状态
+  const [searchQuery, setSearchQuery] = useState('') // 实际用于查询的状态
+  const [currentPage, setCurrentPage] = useState(1)
+  const [deletingId, setDeletingId] = useState<string | null>(null) // 正在删除的商品 ID
 
+  // 处理返回按钮
+  const handleBack = () => {
+    console.log('返回管理员主页')
+    // 直接跳转到管理员主页，不依赖浏览器历史记录
+    router.push('/admin')
+  }
+
+  // 加载商品列表（只在 currentPage 或 searchQuery 改变时触发）
   useEffect(() => {
     async function loadProducts() {
       try {
         setLoading(true)
         setError(null)
-        const data = await getProducts()
-        setProducts(data)
+        
+        console.log('开始加载商品列表，页码:', currentPage, '搜索关键词:', searchQuery)
+        
+        const data = await getProducts({
+          page: currentPage,
+          pageSize: 10,
+          search: searchQuery || undefined,
+        })
+        
+        console.log('商品列表加载成功:', {
+          total: data.total,
+          dataLength: data.data.length,
+          page: data.page,
+          totalPages: data.totalPages,
+          firstItem: data.data[0] || null
+        })
+        
+        setResult(data)
       } catch (err: any) {
         console.error('加载商品列表失败:', err)
+        console.error('错误详情:', JSON.stringify(err, null, 2))
         setError(err.message || '加载失败')
       } finally {
         setLoading(false)
@@ -25,8 +62,78 @@ export default function AdminProductsPage() {
     }
 
     loadProducts()
-  }, [])
+  }, [currentPage, searchQuery])
 
+  // 处理搜索（点击搜索按钮或按 Enter 时触发）
+  const handleSearch = (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault()
+    }
+    // 更新实际查询状态，触发 useEffect 执行查询
+    setSearchQuery(searchInput.trim())
+    // 搜索时重置到第一页
+    setCurrentPage(1)
+  }
+
+  // 处理输入框 Enter 键
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      handleSearch()
+    }
+  }
+
+  // 处理分页
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (currentPage < result.totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
+
+  // 处理删除商品
+  const handleDelete = async (productId: string, productName: string) => {
+    // 确认删除
+    const confirmed = window.confirm(`确认删除商品"${productName}"吗？此操作不可恢复。`)
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingId(productId)
+      setError(null)
+
+      // 调用删除函数
+      await deleteProduct(productId)
+
+      console.log('商品删除成功:', productId)
+
+      // 如果当前页只剩下这一条数据，且不是第一页，则跳转到上一页
+      if (result.data.length === 1 && currentPage > 1) {
+        setCurrentPage(currentPage - 1)
+      } else {
+        // 重新加载当前页数据
+        const data = await getProducts({
+          page: currentPage,
+          pageSize: 10,
+          search: searchQuery || undefined,
+        })
+        setResult(data)
+      }
+    } catch (err: any) {
+      console.error('删除商品失败:', err)
+      setError(err.message || '删除商品失败，请稍后重试')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  // 加载状态
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50">
@@ -40,12 +147,19 @@ export default function AdminProductsPage() {
     )
   }
 
+  // 错误状态
   if (error) {
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-red-600">加载失败: {error}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="mt-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+            >
+              重试
+            </button>
           </div>
         </div>
       </div>
@@ -55,22 +169,67 @@ export default function AdminProductsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="container mx-auto px-4 py-8">
-        {/* 页面标题和操作按钮 */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h1 className="text-3xl font-bold text-gray-900">商品管理</h1>
-          <Link
-            href="/admin/products/new"
-            className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-semibold flex items-center gap-2"
-          >
-            ➕ 添加商品
-          </Link>
+        {/* 页面标题和返回按钮 */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-4">
+              <button
+                onClick={handleBack}
+                className="text-gray-600 hover:text-gray-900 font-medium inline-flex items-center gap-1 transition-colors"
+              >
+                <span>⬅</span>
+                <span>返回</span>
+              </button>
+              <h1 className="text-3xl font-bold text-gray-900">商品管理</h1>
+            </div>
+            <Link
+              href="/admin/products/new"
+              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold inline-flex items-center gap-2"
+            >
+              <span>+</span>
+              <span>新增商品</span>
+            </Link>
+          </div>
+          
+          {/* 搜索框 */}
+          <form onSubmit={handleSearch} className="mb-4">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="搜索商品名称..."
+                className="flex-1 px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+              <button
+                type="submit"
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+              >
+                搜索
+              </button>
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('')
+                    setSearchQuery('')
+                    setCurrentPage(1)
+                  }}
+                  className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+          </form>
         </div>
 
         {/* 商品表格 */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
-          {products.length === 0 ? (
+          {result.data.length === 0 ? (
             <div className="p-8 text-center text-gray-600">
-              <p>暂无商品数据</p>
+              <p>{searchQuery ? '未找到匹配的商品' : '暂无商品数据'}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -78,49 +237,115 @@ export default function AdminProductsPage() {
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      图片
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       名称
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       分类
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      价格
+                      当前价格
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       库存
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      是否特惠
+                      状态
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      操作
                     </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {products.map((product) => (
+                  {result.data.map((product) => (
                     <tr key={product.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-4">
+                        {product.image_url ? (
+                          <img
+                            src={product.image_url}
+                            alt={product.name}
+                            className="w-16 h-16 object-cover rounded"
+                            onError={(e) => {
+                              // 图片加载失败时显示占位符
+                              const target = e.target as HTMLImageElement
+                              target.style.display = 'none'
+                              if (target.nextSibling) return
+                              const placeholder = document.createElement('div')
+                              placeholder.className = 'w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs'
+                              placeholder.textContent = '无图'
+                              target.parentNode?.appendChild(placeholder)
+                            }}
+                          />
+                        ) : (
+                          <div className="w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs">
+                            无图
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4">
                         <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                        {product.description && (
+                          <div className="text-xs text-gray-500 mt-1 line-clamp-2">
+                            {product.description}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-600">{product.category || '-'}</div>
+                        <div className="text-sm text-gray-600">
+                          {product.category?.name || '未分类'}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-gray-900">
-                          ${product.price?.toFixed(2) || '0.00'}
+                          ${product.price_current?.toFixed(2) || '0.00'}
                         </div>
+                        {product.price_original && product.price_original > (product.price_current || 0) && (
+                          <div className="text-xs text-gray-400 line-through">
+                            ${product.price_original.toFixed(2)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-gray-900">{product.stock ?? 0}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {product.is_deal ? (
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-pink-100 text-pink-800">
-                            是
+                        {product.status === 'active' ? (
+                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                            上架
+                          </span>
+                        ) : product.status === 'hidden' ? (
+                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                            隐藏
                           </span>
                         ) : (
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                            否
+                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
+                            禁用
                           </span>
                         )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-4">
+                          <Link
+                            href={`/admin/products/edit/${product.id}`}
+                            className="text-blue-600 hover:text-blue-700 font-semibold text-sm"
+                          >
+                            编辑
+                          </Link>
+                          <button
+                            onClick={() => handleDelete(product.id, product.name)}
+                            disabled={deletingId === product.id}
+                            className={`text-red-600 hover:text-red-700 font-semibold text-sm transition-colors ${
+                              deletingId === product.id
+                                ? 'opacity-50 cursor-not-allowed'
+                                : ''
+                            }`}
+                          >
+                            {deletingId === product.id ? '删除中...' : '删除'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -130,12 +355,50 @@ export default function AdminProductsPage() {
           )}
         </div>
 
+        {/* 分页控件 */}
+        {result.totalPages > 1 && (
+          <div className="mt-6 flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              显示第 {(currentPage - 1) * result.pageSize + 1} - {Math.min(currentPage * result.pageSize, result.total)} 条，
+              共 {result.total} 条
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handlePrevPage}
+                disabled={currentPage === 1}
+                className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  currentPage === 1
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
+              >
+                上一页
+              </button>
+              <div className="px-4 py-2 text-sm text-gray-700">
+                第 {currentPage} / {result.totalPages} 页
+              </div>
+              <button
+                onClick={handleNextPage}
+                disabled={currentPage >= result.totalPages}
+                className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  currentPage >= result.totalPages
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
+              >
+                下一页
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 统计信息 */}
-        <div className="mt-4 text-sm text-gray-600">
-          共 {products.length} 个商品
-        </div>
+        {result.totalPages <= 1 && result.total > 0 && (
+          <div className="mt-4 text-sm text-gray-600">
+            共 {result.total} 个商品
+          </div>
+        )}
       </div>
     </div>
   )
 }
-

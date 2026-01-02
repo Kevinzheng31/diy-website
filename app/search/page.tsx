@@ -47,7 +47,7 @@ function SearchResults() {
     categories: params.category,
     brands: params.brand,
     badges: params.badge,
-    minRating: params.rating,
+    // rating 字段已从数据库中移除，不再使用 minRating 筛选
     inStock: params.inStock === 'true',
     sort: params.sort as any
   })
@@ -98,7 +98,6 @@ function SearchResults() {
                     image={product.image}
                     originalPrice={product.originalPrice}
                     currentPrice={product.currentPrice}
-                    rating={product.rating}
                     reviews={product.reviews}
                     badge={product.badge}
                     link={`/products/${product.id}`}

@@ -32,7 +32,6 @@ export default function FeaturedProducts() {
                 image={product.image}
                 originalPrice={product.originalPrice}
                 currentPrice={product.currentPrice}
-                rating={product.rating}
                 reviews={product.reviews}
                 badge={product.badge}
                 link={`/products/${product.id}`}
@@ -61,7 +60,6 @@ export default function FeaturedProducts() {
                 image={product.image}
                 originalPrice={product.originalPrice}
                 currentPrice={product.currentPrice}
-                rating={product.rating}
                 reviews={product.reviews}
                 badge={product.badge}
                 link={`/products/${product.id}`}
@@ -90,7 +88,6 @@ export default function FeaturedProducts() {
                 image={product.image}
                 originalPrice={product.originalPrice}
                 currentPrice={product.currentPrice}
-                rating={product.rating}
                 reviews={product.reviews}
                 badge={product.badge}
                 link={`/products/${product.id}`}

@@ -176,7 +176,6 @@ export default function DealsPage() {
                     image={product.image}
                     originalPrice={product.originalPrice}
                     currentPrice={product.currentPrice}
-                    rating={product.rating}
                     reviews={product.reviews}
                     badge={product.badge}
                     link={`/products/${product.id}`}

@@ -18,9 +18,7 @@ export function searchProducts(products: Product[], query: string): Product[] {
     // 搜索品牌
     if (p.brand?.toLowerCase().includes(q)) return true
 
-    // 搜索标签（badge）
-    if (p.badge?.toLowerCase().includes(q)) return true
-
+    // badge 字段已从数据库中移除，不再搜索
     // 搜索规格信息（可选，如果需要更精确的搜索）
     if (p.features && p.features.some(feature => feature.toLowerCase().includes(q))) {
       return true

@@ -4,52 +4,62 @@ import { supabaseServer } from '@/lib/supabaseServer'
 
 /**
  * GET /api/products/deals
- * 从 Supabase 查询特惠商品（is_deal = true）
+ * 从 Supabase 查询特惠商品（price_original > price_current）
+ * 注意：is_deal 和 condition 字段在数据库中不存在，已删除
+ * 现在只通过价格判断是否为特惠商品
  * 按创建时间倒序排列
  */
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const condition = searchParams.get('condition') // 'used' | 'like_new' | 'new' | null
+    // condition 参数不再使用（condition 字段不存在）
+    // const { searchParams } = new URL(request.url)
+    // const condition = searchParams.get('condition') // 'used' | 'like_new' | 'new' | null
     
-    let query = supabaseServer
+    // 先获取所有商品，然后在内存中过滤出特惠商品（price_original > price_current）
+    // 注意：Supabase 不支持在 where 条件中直接比较两个字段，需要获取数据后过滤
+    const { data: allProducts, error: queryError } = await supabaseServer
       .from('products')
-      .select('*')
-      .eq('is_deal', true)
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        categories!category_id (
+          id,
+          name,
+          slug
+        )
+      `)
       .order('created_at', { ascending: false })
-    
-    // 如果指定了condition，添加过滤条件
-    if (condition && ['used', 'like_new', 'new'].includes(condition)) {
-      query = query.eq('condition', condition)
+
+    if (queryError) {
+      throw queryError
     }
 
-    const { data, error } = await query
+    // 在内存中过滤：只返回 price_original > price_current 的商品
+    const data = (allProducts || []).filter((product: any) => {
+      return product.price_original != null && 
+             product.price_current != null && 
+             product.price_original > product.price_current
+    })
 
-    // 处理字段缺失错误
-    // 如果字段不存在，返回空数组而不是500错误，避免页面崩溃
+    // 兼容旧的 condition 参数（虽然不再使用，但保留以防前端传递）
+    // if (condition && ['used', 'like_new', 'new'].includes(condition)) {
+    //   // condition 字段不存在，不再过滤
+    // }
+
+    const error = null // 过滤后没有错误
+
+    // 处理查询错误
     if (error) {
-      // 检查是否是字段缺失错误（column does not exist）
-      // Supabase/PostgreSQL 错误可能包含: code '42703' 或 message 包含 'does not exist'
-      const errorMessage = error.message?.toLowerCase() || ''
-      const errorCode = error.code || ''
-      
-      const isColumnMissingError = 
-        errorCode === '42703' || // PostgreSQL undefined_column 错误代码
-        errorMessage.includes('does not exist') ||
-        errorMessage.includes('column') && (errorMessage.includes('is_deal') || errorMessage.includes('condition'))
-      
-      if (isColumnMissingError) {
-        console.warn('⚠️ 数据库字段缺失警告: products表缺少is_deal或condition字段')
-        console.warn('请执行 migrations/001_add_deal_fields.sql 来添加字段')
-        console.warn('错误详情:', error.message)
-        // 返回空数组，让页面显示优雅的空状态
-        return NextResponse.json({
-          data: [],
-          error: null
-        })
-      }
-      
-      // 其他真正的数据库错误（连接失败、表不存在等）
       console.error('Supabase 查询错误:', error)
       return NextResponse.json(
         { 

@@ -1,24 +1,103 @@
 // API 路由：从 Supabase 读取 products 表数据
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabaseServer'
 
 /**
  * GET /api/products
- * 从 Supabase 的 products 表中读取所有产品数据
- * 按创建时间倒序排列（最新的在前）
+ * 从 Supabase 的 products 表中读取产品数据，支持按分类筛选
+ * 
+ * 查询参数：
+ * - category: 分类 slug（可选），如果提供则只返回该分类下的商品
+ * 
  * 返回格式：{ data, error }
+ * 
+ * 数据格式：
+ * - 通过 category_id JOIN categories 表获取分类信息（name, slug）
+ * - 返回数据中包含 category 字段（值为 categories.name），用于前端显示
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    // 从 Supabase 查询 products 表，按创建时间倒序排列
-    const { data, error } = await supabaseServer
+    // 获取查询参数
+    const searchParams = request.nextUrl.searchParams
+    const categorySlug = searchParams.get('category')
+
+    console.log('🔍 查询商品列表，分类筛选:', categorySlug || '全部')
+
+    // 构建查询：JOIN categories 表获取分类信息
+    // 注意：products.category 字段已删除，只使用 category_id
+    let query = supabaseServer
       .from('products')
-      .select('*')
-      .order('created_at', { ascending: false }) // 按创建时间倒序
+      .select(`
+        id,
+        name,
+        brand,
+        category_id,
+        description,
+        price_original,
+        price_current,
+        stock,
+        status,
+        image_url,
+        specs,
+        created_at,
+        categories!category_id (
+          id,
+          name,
+          slug
+        )
+      `)
+      .order('created_at', { ascending: false })
+
+    // 如果指定了分类 slug，先查询 categories 表找到对应的 category
+    let categoryFilterId: string | null = null
+    let categoryFilterName: string | null = null
+    
+    if (categorySlug) {
+      console.log('📂 按分类筛选，slug:', categorySlug)
+      
+      // 先查询 categories 表，找到匹配的 category
+      // 尝试通过 slug 查找
+      const { data: categoryData } = await supabaseServer
+        .from('categories')
+        .select('id, name, slug')
+        .eq('slug', categorySlug)
+        .maybeSingle()
+
+      if (categoryData) {
+        categoryFilterId = categoryData.id
+        categoryFilterName = categoryData.name
+        console.log('✅ 找到分类:', categoryData.name, 'ID:', categoryData.id)
+      } else {
+        // 如果通过 slug 没找到，尝试通过 name 查找（兼容 categoryMapping 的 dataSourceName）
+        // 将 slug 转换为可能的 name（首字母大写）
+        const possibleName = categorySlug.charAt(0).toUpperCase() + categorySlug.slice(1)
+        const { data: categoryByName } = await supabaseServer
+          .from('categories')
+          .select('id, name, slug')
+          .ilike('name', possibleName)
+          .maybeSingle()
+
+        if (categoryByName) {
+          categoryFilterId = categoryByName.id
+          categoryFilterName = categoryByName.name
+          console.log('✅ 通过 name 找到分类:', categoryByName.name, 'ID:', categoryByName.id)
+        } else {
+          console.warn('⚠️ 未找到匹配的分类，slug:', categorySlug)
+        }
+      }
+
+      // 如果找到了 category，使用 category_id 筛选
+      if (categoryFilterId) {
+        query = query.eq('category_id', categoryFilterId)
+      }
+    }
+
+    // 执行查询
+    const { data, error } = await query
 
     // 如果查询出错，返回错误信息
     if (error) {
-      console.error('Supabase 查询错误:', error)
+      console.error('❌ Supabase 查询错误:', error)
       return NextResponse.json(
         { 
           data: null,
@@ -31,14 +110,41 @@ export async function GET() {
       )
     }
 
-    // 返回成功响应，统一格式：{ data, error }
+    // 处理数据：统一分类字段
+    // 注意：products.category 字段已删除，所有分类信息从 categories 表 JOIN 获取
+    const processedData = (data || []).map((product: any) => {
+      // 如果有关联的 categories 数据，使用 categories 的信息
+      if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
+        const category = product.categories[0]
+        return {
+          ...product,
+          category: category.name, // 使用 categories.name（用于前端显示）
+          category_slug: category.slug, // 添加 category_slug 字段
+          category_id: category.id,
+        }
+      } 
+      // 如果没有分类信息（category_id 存在但 JOIN 失败，或 category_id 为 null）
+      else {
+        console.warn('⚠️ 商品缺少分类信息:', product.id, 'category_id:', product.category_id)
+        return {
+          ...product,
+          category: '未分类', // 默认值
+          category_slug: null,
+          category_id: product.category_id || null,
+        }
+      }
+    })
+
+    console.log('✅ 查询成功，商品数量:', processedData.length)
+
+    // 返回成功响应
     return NextResponse.json({
-      data: data || [],
+      data: processedData,
       error: null
     })
   } catch (error) {
     // 捕获其他错误
-    console.error('API 路由错误:', error)
+    console.error('❌ API 路由错误:', error)
     return NextResponse.json(
       { 
         data: null,
