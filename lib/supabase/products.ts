@@ -158,9 +158,16 @@ export interface CreateProductData {
 
 export async function createProduct(productData: CreateProductData): Promise<Product> {
   try {
-    // 处理 category_id：空字符串转换为 null，确保 UUID 格式正确
+    // 处理 category_id：空字符串转换为 null
+    // 注意：category_id 在接口中是必填的（string | null），所以不应该出现 undefined
     let categoryId: string | null = productData.category_id
-    if (categoryId && typeof categoryId === 'string') {
+    
+    // 如果 category_id 是 undefined，说明前端没有传递，我们应该抛出错误或设置为 null
+    if (categoryId === undefined) {
+      console.warn('⚠️ createProduct: category_id 是 undefined，这不应该发生。接口要求 category_id 是必填的。')
+      // 为了确保数据一致性，我们明确设置为 null（或者可以抛出错误）
+      categoryId = null
+    } else if (categoryId !== null && typeof categoryId === 'string') {
       categoryId = categoryId.trim()
       if (categoryId === '') {
         categoryId = null
@@ -168,6 +175,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
     }
     
     // 构建插入数据，明确包含 category_id
+    // 注意：category_id 是必填的，所以总是包含在插入数据中（即使是 null）
     const insertData: any = {
       name: productData.name,
       description: productData.description || null,
@@ -182,6 +190,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
     
     console.log('创建商品，插入数据:', JSON.stringify(insertData, null, 2))
     console.log('category_id 值:', categoryId, '类型:', typeof categoryId)
+    console.log('insertData 中是否包含 category_id:', 'category_id' in insertData)
     
     // 先插入数据
     const { data: insertedData, error: insertError } = await supabase
@@ -333,9 +342,18 @@ export interface UpdateProductData {
 
 export async function updateProduct(id: string, productData: UpdateProductData): Promise<Product> {
   try {
-    // 处理 category_id：空字符串转换为 null，确保 UUID 格式正确
+    // 处理 category_id：空字符串转换为 null
+    // 注意：category_id 在接口中是必填的（string | null），所以不应该出现 undefined
+    // 但为了安全起见，我们仍然处理 undefined 的情况
     let categoryId: string | null = productData.category_id
-    if (categoryId !== undefined && categoryId !== null && typeof categoryId === 'string') {
+    
+    // 如果 category_id 是 undefined，说明前端没有传递，我们应该保持数据库中的值不变
+    // 但根据接口定义，category_id 是必填的，所以理论上不应该出现 undefined
+    if (categoryId === undefined) {
+      console.warn('⚠️ updateProduct: category_id 是 undefined，这不应该发生。接口要求 category_id 是必填的。')
+      // 为了确保数据一致性，我们明确设置为 null（或者可以抛出错误）
+      categoryId = null
+    } else if (categoryId !== null && typeof categoryId === 'string') {
       categoryId = categoryId.trim()
       if (categoryId === '') {
         categoryId = null
@@ -343,12 +361,14 @@ export async function updateProduct(id: string, productData: UpdateProductData):
     }
     
     // 构建更新数据，明确包含 category_id
+    // 注意：category_id 是必填的，所以总是包含在更新数据中
     const updateData: any = {}
     
     // 只包含有值的字段
     if (productData.name !== undefined) updateData.name = productData.name
     if (productData.description !== undefined) updateData.description = productData.description || null
-    if (productData.category_id !== undefined) updateData.category_id = categoryId // 明确包含 category_id（UUID 或 null）
+    // category_id 是必填的，所以总是包含在更新数据中（即使是 null）
+    updateData.category_id = categoryId // 明确包含 category_id（UUID 或 null）
     if (productData.brand !== undefined) updateData.brand = productData.brand || null
     if (productData.price_original !== undefined) updateData.price_original = productData.price_original || null
     if (productData.price_current !== undefined) updateData.price_current = productData.price_current || null
@@ -359,6 +379,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
     
     console.log('更新商品，ID:', id, '更新数据:', JSON.stringify(updateData, null, 2))
     console.log('category_id 值:', categoryId, '类型:', typeof categoryId)
+    console.log('updateData 中是否包含 category_id:', 'category_id' in updateData)
     
     // 先更新数据
     const { data: updatedData, error: updateError } = await supabase
