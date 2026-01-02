@@ -17,20 +17,46 @@ export default function AdminLoginPage() {
   useEffect(() => {
     async function checkExistingSession() {
       try {
-        const { data: { session } } = await supabase.auth.getSession()
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession()
         
-        if (session) {
+        if (sessionError) {
+          console.error('Session error:', sessionError)
+          setIsChecking(false)
+          return
+        }
+
+        if (session && session.user) {
           // 已登录，检查是否有管理员权限
-          const { data: profile } = await supabase
+          const userId = session.user.id
+          console.log('Checking existing session for user:', userId)
+
+          const { data: profile, error: profileError } = await supabase
             .from('profiles')
             .select('admin')
-            .eq('id', session.user.id)
-            .single()
+            .eq('id', userId)
+            .maybeSingle()
+
+          console.log('Profile query result:', { profile, profileError, userId })
+
+          if (profileError) {
+            console.error('Error fetching profile:', profileError)
+            setIsChecking(false)
+            return
+          }
 
           if (profile && profile.admin === true) {
-            // 已有权限，直接跳转
-            router.push('/admin')
-            return
+            // 已有权限，检查是否有后台会话标记
+            if (typeof window !== 'undefined') {
+              const adminVerified = sessionStorage.getItem('adminVerified')
+              if (adminVerified) {
+                // 已有后台会话标记，直接跳转
+                console.log('Admin session verified, redirecting to /admin')
+                router.push('/admin')
+                return
+              }
+            }
+          } else {
+            console.log('No admin permission. admin value:', profile?.admin)
           }
         }
       } catch (error) {
@@ -82,23 +108,46 @@ export default function AdminLoginPage() {
       }
 
       // 登录成功，检查管理员权限
+      const userId = data.user.id
+      console.log('Login successful, checking admin permission for user:', userId)
+
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('admin')
-        .eq('id', data.user.id)
-        .single()
+        .eq('id', userId)
+        .maybeSingle()
+
+      console.log('Profile query result after login:', { profile, profileError, userId })
 
       if (profileError) {
-        setError('无法验证管理员权限，请稍后重试')
+        console.error('Error fetching profile after login:', profileError)
+        setError(`无法验证管理员权限: ${profileError.message || '请稍后重试'}`)
         setIsLoading(false)
         return
       }
 
-      if (profile && profile.admin === true) {
+      if (!profile) {
+        console.log('Profile not found for user:', userId)
+        setError('未找到用户资料，请联系管理员')
+        setIsLoading(false)
+        await supabase.auth.signOut()
+        return
+      }
+
+      if (profile.admin === true) {
+        // NEW: sessionStorage 后台会话保护 - 设置后台会话标记和时间戳
+        // 当标签页关闭时，sessionStorage 会自动清空，再次访问后台需要重新验证
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('adminVerified', 'true')
+          sessionStorage.setItem('adminVerifiedAt', Date.now().toString())
+          console.log('Admin session verified, sessionStorage set')
+        }
         // 有管理员权限，跳转到后台首页
+        console.log('Admin permission granted, redirecting to /admin')
         router.push('/admin')
       } else {
         // 没有管理员权限
+        console.log('Admin permission denied. admin value:', profile.admin)
         setError('您没有访问后台管理系统的权限')
         setIsLoading(false)
         // 登出用户
