@@ -60,7 +60,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
     
     // 构建查询：JOIN categories 表获取分类信息
     // 注意：products.category 字段已删除，只使用 category_id
-    // 使用 inner join 基于 category_id 外键关系
+    // 使用 left join（categories!category_id）以便包含没有分类的商品
     let query = supabase
       .from('products')
       .select(`
@@ -76,7 +76,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         image_url,
         specs,
         created_at,
-        categories!inner (
+        categories!category_id (
           id,
           name
         )
@@ -105,14 +105,16 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
     const totalPages = Math.ceil(total / pageSize)
 
     // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
+    // 注意：使用 left join 时，categories 可能是空数组或 null
     const processedData = (data || []).map((product: any) => {
+      // 检查 categories 数组是否存在且有数据
       if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
         return {
           ...product,
           category: product.categories[0], // 转换为单个对象 { id, name }
         }
       }
-      // 如果没有分类信息，设置默认值
+      // 如果没有分类信息（category_id 为 null 或 JOIN 失败），设置默认值
       return {
         ...product,
         category: null, // 设置为 null，前端会显示 "未分类"
