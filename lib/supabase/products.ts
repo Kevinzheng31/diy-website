@@ -109,10 +109,14 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
       if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
         return {
           ...product,
-          category: product.categories[0], // 转换为单个对象
+          category: product.categories[0], // 转换为单个对象 { id, name }
         }
       }
-      return product
+      // 如果没有分类信息，设置默认值
+      return {
+        ...product,
+        category: null, // 设置为 null，前端会显示 "未分类"
+      }
     })
 
     return {
@@ -381,4 +385,5 @@ export async function getProductStats(): Promise<ProductStats> {
     totalCategories,
   }
 }
+
 

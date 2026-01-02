@@ -85,12 +85,14 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
   
   // 处理分类：从 categories JOIN 数据获取分类名称
   // 注意：products.category 字段已删除，所有分类信息通过 category_id JOIN categories 表获取
+  // 优先使用 API 已经处理好的 category 字段（字符串），如果没有则从 categories 数组获取
   let categoryName = '未分类'
-  if (dbProduct.categories && Array.isArray(dbProduct.categories) && dbProduct.categories.length > 0) {
-    categoryName = dbProduct.categories[0].name
-  } else if (dbProduct.category) {
-    // API 返回的数据中可能已经包含 category 字段（值为 categories.name）
+  if (dbProduct.category && typeof dbProduct.category === 'string') {
+    // API 返回的数据中已经包含 category 字段（值为 categories.name）
     categoryName = dbProduct.category
+  } else if (dbProduct.categories && Array.isArray(dbProduct.categories) && dbProduct.categories.length > 0) {
+    // 如果 API 没有处理，直接从 categories JOIN 数据获取
+    categoryName = dbProduct.categories[0].name
   }
   
   // 生成多图数组：数据库只有单图，将其作为第一张，再添加一些占位图
