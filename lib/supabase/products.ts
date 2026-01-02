@@ -60,6 +60,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
     
     // 构建查询：JOIN categories 表获取分类信息
     // 注意：products.category 字段已删除，只使用 category_id
+    // 使用 inner join 基于 category_id 外键关系
     let query = supabase
       .from('products')
       .select(`
@@ -76,10 +77,9 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         specs,
         created_at,
         updated_at,
-        categories!category_id (
+        categories!inner (
           id,
-          name,
-          slug
+          name
         )
       `, { count: 'exact' })
       .order('created_at', { ascending: false })
@@ -123,20 +123,16 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
       pageSize,
       totalPages,
     }
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('getProducts 错误:', error)
-    // 返回错误信息，方便调试
-    if (error instanceof Error) {
-      console.error('错误消息:', error.message)
-      console.error('错误堆栈:', error.stack)
-    }
-    return {
-      data: [],
-      total: 0,
-      page: options.page || 1,
-      pageSize: options.pageSize || 10,
-      totalPages: 0,
-    }
+    // 记录错误信息，但返回错误而不是静默返回空数组
+    const err = error as { message?: string; code?: string; hint?: string }
+    console.error('错误消息:', err.message || '未知错误')
+    console.error('错误代码:', err.code)
+    console.error('错误提示:', err.hint)
+    
+    // 重新抛出错误，让调用者处理
+    throw new Error(`获取商品列表失败: ${err.message || '未知错误'}`)
   }
 }
 
@@ -200,6 +196,7 @@ export async function getProductById(id: string): Promise<Product | null> {
   try {
     console.log('加载商品', id)
     // JOIN categories 表获取分类信息
+    // 使用 inner join 基于 category_id 外键关系
     const { data, error } = await supabase
       .from('products')
       .select(`
@@ -216,10 +213,9 @@ export async function getProductById(id: string): Promise<Product | null> {
         specs,
         created_at,
         updated_at,
-        categories!category_id (
+        categories!inner (
           id,
-          name,
-          slug
+          name
         )
       `)
       .eq('id', id)
