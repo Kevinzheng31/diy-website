@@ -32,7 +32,7 @@ export async function GET(request: Request) {
         image_url,
         specs,
         created_at,
-        categories!category_id (
+        categories: categories!fk_products_category (
           id,
           name,
           slug

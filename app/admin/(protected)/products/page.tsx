@@ -295,7 +295,7 @@ export default function AdminProductsPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-gray-600">
-                          {product.category?.name || '未分类'}
+                          {product.category?.name ?? '未分类'}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">

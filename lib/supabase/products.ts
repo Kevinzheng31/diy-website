@@ -60,7 +60,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
     
     // 构建查询：JOIN categories 表获取分类信息
     // 注意：products.category 字段已删除，只使用 category_id
-    // 使用 left join（categories!category_id）以便包含没有分类的商品
+    // 使用 left join（categories!fk_products_category）以便包含没有分类的商品
     let query = supabase
       .from('products')
       .select(`
@@ -76,7 +76,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         image_url,
         specs,
         created_at,
-        categories!category_id (
+        categories: categories!fk_products_category (
           id,
           name
         )
@@ -238,7 +238,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
         image_url,
         specs,
         created_at,
-        categories!inner (
+        categories: categories!fk_products_category (
           id,
           name
         )
@@ -295,7 +295,7 @@ export async function getProductById(id: string): Promise<Product | null> {
         image_url,
         specs,
         created_at,
-        categories!inner (
+        categories: categories!fk_products_category (
           id,
           name
         )
@@ -428,7 +428,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
         image_url,
         specs,
         created_at,
-        categories!inner (
+        categories: categories!fk_products_category (
           id,
           name
         )
