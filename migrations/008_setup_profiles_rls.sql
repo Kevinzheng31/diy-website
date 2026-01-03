@@ -35,7 +35,7 @@ CREATE POLICY "Admins can view all profiles"
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   );
 

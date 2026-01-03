@@ -74,11 +74,11 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
         const userId = session.user.id
         console.log('Checking admin permission for user:', userId)
 
-        // 已登录，检查 profiles.admin 字段
+        // 已登录，检查 profiles.is_admin 字段
         // 注意：使用 .maybeSingle() 而不是 .single()，避免查询不到数据时报错
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
-          .select('admin')
+          .select('is_admin')
           .eq('id', userId)
           .maybeSingle()
 
@@ -95,15 +95,15 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
           return
         }
 
-        // 检查 profile 是否存在以及 admin 字段
+        // 检查 profile 是否存在
         if (!profile) {
           console.log('Profile not found for user:', userId)
           router.push('/admin/login')
           return
         }
 
-        // 检查 admin 字段（必须是严格的 true）
-        if (profile.admin === true) {
+        // 检查 is_admin 字段（必须是严格的 true）
+        if (profile.is_admin === true) {
           // NEW: sessionStorage 后台会话保护 - 权限验证成功后确保标记和时间戳存在
           if (typeof window !== 'undefined') {
             sessionStorage.setItem('adminVerified', 'true')
@@ -112,7 +112,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
           console.log('Admin permission granted')
           setHasPermission(true)
         } else {
-          console.log('Admin permission denied. admin value:', profile.admin)
+          console.log('Admin permission denied. is_admin value:', profile.is_admin)
           router.push('/admin/login')
           return
         }

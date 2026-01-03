@@ -28,7 +28,7 @@ CREATE POLICY "Admins can view all products"
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   );
 
@@ -41,7 +41,7 @@ CREATE POLICY "Admins can insert products"
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   );
 
@@ -54,14 +54,14 @@ CREATE POLICY "Admins can update products"
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   );
 
@@ -74,7 +74,7 @@ CREATE POLICY "Admins can delete products"
     EXISTS (
       SELECT 1 FROM profiles p
       WHERE p.id = auth.uid()
-      AND p.admin = true
+      AND p.is_admin = true
     )
   );
 

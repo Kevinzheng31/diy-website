@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .insert({
               id: data.user.id,
               email: data.user.email || email.trim().toLowerCase(),
-              admin: false,
+              is_admin: false,
               created_at: new Date().toISOString()
             })
 

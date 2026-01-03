@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
 
           const { data: profile, error: profileError } = await supabase
             .from('profiles')
-            .select('admin')
+            .select('is_admin')
             .eq('id', userId)
             .maybeSingle()
 
@@ -44,7 +44,7 @@ export default function AdminLoginPage() {
             return
           }
 
-          if (profile && profile.admin === true) {
+          if (profile && profile.is_admin === true) {
             // 已有权限，检查是否有后台会话标记
             if (typeof window !== 'undefined') {
               const adminVerified = sessionStorage.getItem('adminVerified')
@@ -56,7 +56,7 @@ export default function AdminLoginPage() {
               }
             }
           } else {
-            console.log('No admin permission. admin value:', profile?.admin)
+            console.log('No admin permission. is_admin value:', profile?.is_admin)
           }
         }
       } catch (error) {
@@ -113,7 +113,7 @@ export default function AdminLoginPage() {
 
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('admin')
+        .select('is_admin')
         .eq('id', userId)
         .maybeSingle()
 
@@ -134,7 +134,7 @@ export default function AdminLoginPage() {
         return
       }
 
-      if (profile.admin === true) {
+      if (profile.is_admin === true) {
         // NEW: sessionStorage 后台会话保护 - 设置后台会话标记和时间戳
         // 当标签页关闭时，sessionStorage 会自动清空，再次访问后台需要重新验证
         if (typeof window !== 'undefined') {
@@ -147,7 +147,7 @@ export default function AdminLoginPage() {
         router.push('/admin')
       } else {
         // 没有管理员权限
-        console.log('Admin permission denied. admin value:', profile.admin)
+        console.log('Admin permission denied. is_admin value:', profile.is_admin)
         setError('您没有访问后台管理系统的权限')
         setIsLoading(false)
         // 登出用户
