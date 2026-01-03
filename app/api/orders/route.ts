@@ -3,8 +3,19 @@
 export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createClient } from '@supabase/supabase-js'
+
+// 从环境变量读取 Supabase 配置
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+if (!supabaseUrl) {
+  throw new Error('Missing env.NEXT_PUBLIC_SUPABASE_URL')
+}
+
+if (!supabaseAnonKey) {
+  throw new Error('Missing env.NEXT_PUBLIC_SUPABASE_ANON_KEY')
+}
 
 // 请求体类型定义
 interface CreateOrderRequest {
@@ -26,19 +37,54 @@ interface CreateOrderRequest {
  * - 自动计算总价
  * - 绑定当前登录用户
  * - 返回创建完成的订单数据
+ * 
+ * 认证方式：
+ * - 使用 Bearer Token 从请求头 Authorization 中获取
+ * - 通过 setSession 恢复用户会话
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    // 1. 从请求头获取 Bearer Token
+    const authHeader = request.headers.get('authorization')
+    const token = authHeader?.replace('Bearer ', '')
 
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: '缺少认证 token' },
+        { status: 401 }
+      )
+    }
+
+    // 2. 创建 Supabase 客户端并设置 session
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    })
+
+    // 3. 使用 token 恢复用户会话
+    const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+      access_token: token,
+      refresh_token: '', // 仅使用 access_token，refresh_token 可以为空
+    })
+
+    if (sessionError || !sessionData.session) {
+      return NextResponse.json(
+        { success: false, message: '无效 token' },
+        { status: 401 }
+      )
+    }
+
+    // 4. 获取用户信息
     const {
       data: { user },
-      error
+      error: userError
     } = await supabase.auth.getUser()
 
-    if (error || !user) {
+    if (userError || !user) {
       return NextResponse.json(
-        { success: false, message: '未登录，请先登录' },
+        { success: false, message: '无法获取用户信息' },
         { status: 401 }
       )
     }
