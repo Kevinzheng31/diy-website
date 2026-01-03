@@ -28,40 +28,17 @@ interface CreateOrderRequest {
 export async function POST(request: NextRequest) {
   try {
     // 使用 @supabase/auth-helpers-nextjs 创建 Supabase 客户端
-    // 在 App Router 中，需要传入 cookies 函数
-    const supabase = createRouteHandlerClient({
-      cookies: () => cookies(),
-    })
+    // 从 cookies 中正确读取 session
+    const supabase = createRouteHandlerClient({ cookies })
 
-    // 1. 检查用户是否登录
+    // 检查用户是否登录
     const {
-      data: { session },
-      error: sessionError,
+      data: { session }
     } = await supabase.auth.getSession()
 
-    // 🔍 调试日志：排查 401 问题
-    console.log('SESSION_DEBUG', session)
-    console.log('SESSION_ERROR_DEBUG', sessionError)
-    const cookieStore = await cookies()
-    console.log('COOKIES_DEBUG', {
-      hasCookies: typeof cookieStore !== 'undefined',
-      cookieNames: cookieStore.getAll().map(c => c.name),
-      cookieCount: cookieStore.getAll().length
-    })
-
-    if (sessionError || !session || !session.user) {
-      console.log('AUTH_FAILED_DEBUG', {
-        hasSessionError: !!sessionError,
-        hasSession: !!session,
-        hasUser: !!(session && session.user),
-        sessionErrorDetails: sessionError,
-        sessionDetails: session ? { hasUser: !!session.user, userId: session.user?.id } : null
-      })
+    if (!session) {
       return NextResponse.json(
-        {
-          success: false,
-          message: '未登录，请先登录',
-        },
+        { success: false, message: '未登录，请先登录' },
         { status: 401 }
       )
     }
