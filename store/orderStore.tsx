@@ -38,7 +38,7 @@ export interface OrderAmounts {
 // 订单数据结构
 export interface Order {
   id: string
-  userId: number | null  // 关联用户ID（如果已登录）
+  userId: string | null  // 关联用户ID（Supabase UUID，如果已登录）
   items: OrderItem[]
   total: number          // 保留向后兼容，等于 grandTotal
   createdAt: string
@@ -53,9 +53,9 @@ export interface Order {
 interface OrderState {
   orders: Order[]
   isHydrated: boolean
-  createOrder: (userId: number | null, cartItems: { id: number; quantity: number; price?: number }[], total: number, shippingInfo: ShippingInfo, amounts?: OrderAmounts) => string
+  createOrder: (userId: string | null, cartItems: { id: number; quantity: number; price?: number }[], total: number, shippingInfo: ShippingInfo, amounts?: OrderAmounts) => string
   getOrder: (orderId: string) => Order | undefined
-  getOrders: (userId?: number | null) => Order[]
+  getOrders: (userId?: string | null) => Order[]
   updateOrderStatus: (orderId: string, status: OrderStatus) => void
   mockPay: (orderId: string) => Promise<boolean>  // 模拟支付
   clearOrders: () => void
@@ -128,7 +128,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
 
   // 创建订单
   const createOrder = (
-    userId: number | null,
+    userId: string | null,
     cartItems: { id: number; quantity: number; price?: number }[],
     total: number,
     shippingInfo: ShippingInfo,
@@ -245,7 +245,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   }
 
   // 获取订单（可筛选用户）
-  const getOrders = (userId?: number | null): Order[] => {
+  const getOrders = (userId?: string | null): Order[] => {
     if (userId !== undefined && userId !== null) {
       return orders.filter((order) => order.userId === userId).sort((a, b) => 
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
