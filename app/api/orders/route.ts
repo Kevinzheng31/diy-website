@@ -29,27 +29,21 @@ interface CreateOrderRequest {
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient(
-      { cookies },
-      {
-        cookieOptions: {
-          name: 'sb-auth-token',
-        }
-      }
-    )
+    const supabase = createRouteHandlerClient({ cookies })
 
     const {
-      data: { session }
-    } = await supabase.auth.getSession()
+      data: { user },
+      error
+    } = await supabase.auth.getUser()
 
-    if (!session) {
+    if (error || !user) {
       return NextResponse.json(
         { success: false, message: '未登录，请先登录' },
         { status: 401 }
       )
     }
 
-    const userId = session.user.id
+    const userId = user.id
 
     // 2. 解析请求体
     let body: CreateOrderRequest
