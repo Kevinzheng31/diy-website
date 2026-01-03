@@ -129,6 +129,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, error: '注册失败，请重试' }
       }
 
+      // 注册成功，创建 profiles 记录
+      try {
+        // 先检查记录是否已存在
+        const { data: existingProfile } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', data.user.id)
+          .single()
+
+        // 如果记录不存在，则插入
+        if (!existingProfile) {
+          const { error: profileError } = await supabase
+            .from('profiles')
+            .insert({
+              id: data.user.id,
+              email: data.user.email || email.trim().toLowerCase(),
+              admin: false,
+              created_at: new Date().toISOString()
+            })
+
+          if (profileError) {
+            // 写入失败，记录错误但不阻止注册成功
+            console.error('Failed to create profile:', profileError)
+          }
+        }
+        // 如果记录已存在，跳过（不报错）
+      } catch (profileErr: any) {
+        // 捕获异常，记录但不阻止注册成功
+        console.error('Exception while creating profile:', profileErr)
+      }
+
       // 注册成功
       // 注意：Supabase 默认需要邮箱确认，如果启用邮箱确认，用户状态可能是 unconfirmed
       // 如果不需要邮箱确认，用户会自动登录，onAuthStateChange 会触发
