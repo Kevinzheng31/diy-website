@@ -23,24 +23,14 @@ export async function GET(request: NextRequest) {
 
     console.log('🔍 查询商品列表，分类筛选:', categorySlug || '全部')
 
-    // 构建查询：JOIN categories 表获取分类信息
+    // 构建查询：使用 LEFT JOIN categories 表获取分类信息
     // 注意：products.category 字段已删除，只使用 category_id
+    // 使用 category:categories!category_id 语法，返回单个对象而不是数组
     let query = supabaseServer
       .from('products')
       .select(`
-        id,
-        name,
-        brand,
-        category_id,
-        description,
-        price_original,
-        price_current,
-        stock,
-        status,
-        image_url,
-        specs,
-        created_at,
-        categories: categories!fk_products_category (
+        *,
+        category:categories!category_id (
           id,
           name,
           slug
@@ -98,6 +88,7 @@ export async function GET(request: NextRequest) {
     // 如果查询出错，返回错误信息
     if (error) {
       console.error('❌ Supabase 查询错误:', error)
+      console.error('❌ 错误详情:', JSON.stringify(error, null, 2))
       return NextResponse.json(
         { 
           data: null,
@@ -110,22 +101,30 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // 🔍 调试：打印原始查询结果（前3条）
+    console.log('📥 原始查询结果（前3条）:', JSON.stringify((data || []).slice(0, 3), null, 2))
+    if (data && data.length > 0) {
+      console.log('🔍 第一条商品的 category 字段类型:', typeof data[0].category)
+      console.log('🔍 第一条商品的 category 值:', JSON.stringify(data[0].category, null, 2))
+      console.log('🔍 第一条商品的 category_id:', data[0].category_id)
+    }
+
     // 处理数据：统一分类字段
     // 注意：products.category 字段已删除，所有分类信息从 categories 表 JOIN 获取
+    // 使用 category:categories!category_id 语法后，category 是单个对象（不是数组）
     const processedData = (data || []).map((product: any) => {
-      // 如果有关联的 categories 数据，使用 categories 的信息
-      if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
-        const category = product.categories[0]
+      // 如果有关联的 category 对象，使用 category 的信息
+      if (product.category && typeof product.category === 'object' && product.category.name) {
         return {
           ...product,
-          category: category.name, // 使用 categories.name（用于前端显示）
-          category_slug: category.slug, // 添加 category_slug 字段
-          category_id: category.id,
+          category: product.category.name, // 使用 category.name（用于前端显示）
+          category_slug: product.category.slug, // 添加 category_slug 字段
+          category_id: product.category.id || product.category_id,
         }
       } 
       // 如果没有分类信息（category_id 存在但 JOIN 失败，或 category_id 为 null）
       else {
-        console.warn('⚠️ 商品缺少分类信息:', product.id, 'category_id:', product.category_id)
+        console.warn('⚠️ 商品缺少分类信息:', product.id, 'category_id:', product.category_id, 'category:', product.category)
         return {
           ...product,
           category: '未分类', // 默认值
@@ -135,13 +134,36 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    // 打印验证 category 不为 null 的统计信息
+    const withCategory = processedData.filter(p => p.category && p.category !== '未分类')
+    const withoutCategory = processedData.filter(p => !p.category || p.category === '未分类')
     console.log('✅ 查询成功，商品数量:', processedData.length)
+    console.log('📊 分类统计 - 有分类:', withCategory.length, '未分类:', withoutCategory.length)
+    if (processedData.length > 0) {
+      console.log('📋 前3个商品的分类信息:', processedData.slice(0, 3).map(p => ({
+        id: p.id,
+        name: p.name,
+        category_id: p.category_id,
+        category: p.category
+      })))
+    }
+
+    // 🔍 调试：打印完整处理后的数据（前2条）
+    console.log('📤 处理后的数据（前2条）:', JSON.stringify(processedData.slice(0, 2), null, 2))
 
     // 返回成功响应
-    return NextResponse.json({
+    const response = {
       data: processedData,
       error: null
-    })
+    }
+    
+    // 🔍 调试：打印完整响应 JSON（仅用于调试，生产环境可以移除）
+    console.log('📦 完整响应 JSON (前2条商品):', JSON.stringify({
+      data: processedData.slice(0, 2),
+      error: null
+    }, null, 2))
+    
+    return NextResponse.json(response)
   } catch (error: unknown) {
     // 捕获其他错误
     console.error('❌ API 路由错误:', error)

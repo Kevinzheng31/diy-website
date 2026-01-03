@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getProducts, Product, GetProductsResult, deleteProduct } from '@/lib/supabase/products'
+import { supabase } from '@/lib/supabaseClient'
 
 export default function AdminProductsPage() {
   const router = useRouter()
@@ -20,12 +21,54 @@ export default function AdminProductsPage() {
   const [searchQuery, setSearchQuery] = useState('') // 实际用于查询的状态
   const [currentPage, setCurrentPage] = useState(1)
   const [deletingId, setDeletingId] = useState<string | null>(null) // 正在删除的商品 ID
+  const [categoryMap, setCategoryMap] = useState<Map<string, string>>(new Map()) // 分类映射表
 
   // 处理返回按钮
   const handleBack = () => {
     console.log('返回管理员主页')
     // 直接跳转到管理员主页，不依赖浏览器历史记录
     router.push('/admin')
+  }
+
+  // 加载分类映射表（只在组件挂载时执行一次）
+  useEffect(() => {
+    async function loadCategories() {
+      try {
+        const { data: categories, error } = await supabase
+          .from('categories')
+          .select('id, name')
+          .order('name', { ascending: true })
+
+        if (error) {
+          console.error('加载分类列表失败:', error)
+          return
+        }
+
+        // 构建分类映射表：category_id -> category_name
+        const map = new Map<string, string>()
+        if (categories && Array.isArray(categories)) {
+          categories.forEach(cat => {
+            if (cat.id && cat.name) {
+              map.set(cat.id, cat.name)
+            }
+          })
+        }
+        setCategoryMap(map)
+        console.log('分类映射表加载成功，共', map.size, '个分类')
+      } catch (err: any) {
+        console.error('加载分类列表异常:', err)
+      }
+    }
+
+    loadCategories()
+  }, [])
+
+  // 获取分类名称的辅助函数
+  function getCategoryName(product: Product): string {
+    if (product.category_id && categoryMap.has(product.category_id)) {
+      return categoryMap.get(product.category_id)!
+    }
+    return '未分类'
   }
 
   // 加载商品列表（只在 currentPage 或 searchQuery 改变时触发）
@@ -295,7 +338,7 @@ export default function AdminProductsPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-gray-600">
-                          {product.category?.name ?? '未分类'}
+                          {getCategoryName(product)}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">

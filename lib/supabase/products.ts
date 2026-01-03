@@ -20,11 +20,17 @@ export interface Product {
   created_at?: string
   updated_at?: string
   // JOIN categories 表的数据（可选）
-  category?: {
+  // category 字段保留为兼容字段（字符串类型，总是 "未分类"），前端应使用 categories?.[0]?.name
+  category?: string | {
     id: string
     name: string
     slug?: string
-  }
+  } | null
+  // categories 数组（原始 JOIN 数据，前端应优先使用此字段）
+  categories?: Array<{
+    id: string
+    name: string
+  }> | null
   [key: string]: any // 允许其他字段（向后兼容）
 }
 
@@ -58,15 +64,13 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
   try {
     const { page = 1, pageSize = 10, search } = options
     
-    // 构建查询：JOIN categories 表获取分类信息
-    // 注意：products.category 字段已删除，只使用 category_id
-    // 使用 left join（categories!fk_products_category）以便包含没有分类的商品
+    // 构建查询：只查询 products 表的基础字段，不 JOIN categories
+    // 分类名称由前端单独查询 categories 表后映射
     let query = supabase
       .from('products')
       .select(`
         id,
         name,
-        brand,
         category_id,
         description,
         price_original,
@@ -74,12 +78,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         stock,
         status,
         image_url,
-        specs,
-        created_at,
-        categories: categories!fk_products_category (
-          id,
-          name
-        )
+        created_at
       `, { count: 'exact' })
       .order('created_at', { ascending: false })
 
@@ -104,25 +103,10 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
     const total = count || 0
     const totalPages = Math.ceil(total / pageSize)
 
-    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
-    // 注意：使用 left join 时，categories 可能是空数组或 null
-    const processedData = (data || []).map((product: any) => {
-      // 检查 categories 数组是否存在且有数据
-      if (product.categories && Array.isArray(product.categories) && product.categories.length > 0) {
-        return {
-          ...product,
-          category: product.categories[0], // 转换为单个对象 { id, name }
-        }
-      }
-      // 如果没有分类信息（category_id 为 null 或 JOIN 失败），设置默认值
-      return {
-        ...product,
-        category: null, // 设置为 null，前端会显示 "未分类"
-      }
-    })
-
+    // 直接返回数据，不进行任何 JOIN 处理
+    // 前端会单独查询 categories 表并构建映射
     return {
-      data: processedData || [],
+      data: (data || []) as Product[],
       total,
       page,
       pageSize,
@@ -252,11 +236,12 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
       return insertedData
     }
 
-    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
-    if (fullData && fullData.categories && Array.isArray(fullData.categories) && fullData.categories.length > 0) {
+    // 处理 JOIN 数据：保留 categories 数组，同时设置 category 为兼容字段
+    if (fullData) {
       const result = {
         ...fullData,
-        category: fullData.categories[0],
+        category: '未分类', // 兼容字段，总是 "未分类"，前端应使用 categories?.[0]?.name
+        // categories 数组保留原始数据
       }
       console.log('商品创建成功，返回完整数据:', JSON.stringify(result, null, 2))
       return result
@@ -308,11 +293,12 @@ export async function getProductById(id: string): Promise<Product | null> {
       throw error
     }
 
-    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
-    if (data && data.categories && Array.isArray(data.categories) && data.categories.length > 0) {
+    // 处理 JOIN 数据：保留 categories 数组，同时设置 category 为兼容字段
+    if (data) {
       return {
         ...data,
-        category: data.categories[0],
+        category: '未分类', // 兼容字段，总是 "未分类"，前端应使用 categories?.[0]?.name
+        // categories 数组保留原始数据
       }
     }
 
@@ -442,11 +428,12 @@ export async function updateProduct(id: string, productData: UpdateProductData):
       return updatedData
     }
 
-    // 处理 JOIN 数据：将 categories 数组转换为单个 category 对象
-    if (fullData && fullData.categories && Array.isArray(fullData.categories) && fullData.categories.length > 0) {
+    // 处理 JOIN 数据：保留 categories 数组，同时设置 category 为兼容字段
+    if (fullData) {
       const result = {
         ...fullData,
-        category: fullData.categories[0],
+        category: '未分类', // 兼容字段，总是 "未分类"，前端应使用 categories?.[0]?.name
+        // categories 数组保留原始数据
       }
       console.log('商品更新成功，返回完整数据:', JSON.stringify(result, null, 2))
       return result

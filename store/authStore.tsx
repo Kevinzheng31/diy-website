@@ -1,13 +1,14 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { supabase } from '@/lib/supabaseClient'
+import { User as SupabaseUser } from '@supabase/supabase-js'
 
-// 用户数据结构
+// 用户数据结构（兼容前端使用）
 export interface User {
-  id: number
-  name: string
+  id: string
   email: string
-  passwordHash: string
+  name?: string  // 可选，用于显示（暂时使用 email 前缀）
 }
 
 // 认证状态接口
@@ -16,97 +17,78 @@ interface AuthState {
   isHydrated: boolean
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
-  logout: () => void
+  logout: () => Promise<void>
 }
-
-// localStorage 键名
-const USERS_STORAGE_KEY = 'diy-website-users'
-const CURRENT_USER_STORAGE_KEY = 'diy_user'
 
 // 创建 Context
 const AuthContext = createContext<AuthState | undefined>(undefined)
+
+// 将 Supabase User 转换为前端 User 格式
+function transformSupabaseUser(user: SupabaseUser | null): User | null {
+  if (!user) return null
+  
+  // 从 email 提取 name（使用 @ 之前的部分）
+  const emailName = user.email?.split('@')[0] || '用户'
+  
+  return {
+    id: user.id,
+    email: user.email || '',
+    name: emailName
+  }
+}
 
 // AuthProvider 组件
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [isHydrated, setIsHydrated] = useState(false)
-  const [isInitializing, setIsInitializing] = useState(true) // 跟踪初始化状态
 
-  // 初始化：从 localStorage 读取当前用户（仅在客户端）
+  // 初始化：从 Supabase session 获取当前用户
   useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem(CURRENT_USER_STORAGE_KEY)
-      if (storedUser) {
-        const user = JSON.parse(storedUser) as User
-        // 验证用户数据格式
-        if (user && user.id && user.name && user.email && user.passwordHash) {
-          setCurrentUser(user)
-        } else {
-          // 如果数据格式不正确，清除损坏的数据
-          console.warn('Invalid user data detected, clearing localStorage')
-          localStorage.removeItem(CURRENT_USER_STORAGE_KEY)
+    let mounted = true
+
+    // 获取初始 session
+    async function getInitialSession() {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        
+        if (error) {
+          console.error('Error getting session:', error)
+          if (mounted) {
+            setCurrentUser(null)
+            setIsHydrated(true)
+          }
+          return
+        }
+
+        if (mounted) {
+          setCurrentUser(transformSupabaseUser(session?.user ?? null))
+          setIsHydrated(true)
+        }
+      } catch (error) {
+        console.error('Failed to get initial session:', error)
+        if (mounted) {
+          setCurrentUser(null)
+          setIsHydrated(true)
         }
       }
-      // 无论是否有用户，都标记为已初始化
-    } catch (error) {
-      console.error('Failed to load user from localStorage:', error)
-      // 如果解析失败，清除可能损坏的数据
-      try {
-        localStorage.removeItem(CURRENT_USER_STORAGE_KEY)
-      } catch (e) {
-        // 忽略清除失败的错误
+    }
+
+    getInitialSession()
+
+    // 监听 auth 状态变化
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth state changed:', event, session?.user?.email)
+      
+      if (mounted) {
+        setCurrentUser(transformSupabaseUser(session?.user ?? null))
       }
-    } finally {
-      setIsInitializing(false)
-      setIsHydrated(true)
+    })
+
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
     }
   }, [])
-
-  // 同步当前用户到 localStorage（仅在用户主动操作时，不在初始化时）
-  useEffect(() => {
-    // 只有在初始化完成后才执行同步逻辑
-    if (!isHydrated || isInitializing) {
-      return
-    }
-
-    try {
-      if (currentUser) {
-        // 保存用户到 localStorage
-        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser))
-      } else {
-        // 只有在用户明确登出时才删除（通过检查是否是初始化阶段来判断）
-        // 这里 currentUser 为 null 且不是初始化阶段，说明是用户主动登出
-        localStorage.removeItem(CURRENT_USER_STORAGE_KEY)
-      }
-    } catch (error) {
-      console.error('Failed to save user to localStorage:', error)
-    }
-  }, [currentUser, isHydrated, isInitializing])
-
-  // 获取所有用户
-  const getAllUsers = (): User[] => {
-    try {
-      const stored = localStorage.getItem(USERS_STORAGE_KEY)
-      if (stored) {
-        const users = JSON.parse(stored) as User[]
-        if (Array.isArray(users)) {
-          return users
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load users from localStorage:', error)
-    }
-    return []
-  }
-
-  // 保存所有用户
-  const saveAllUsers = (users: User[]) => {
-    try {
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users))
-    } catch (error) {
-      console.error('Failed to save users to localStorage:', error)
-    }
-  }
 
   // 注册新用户
   const register = async (name: string, email: string, password: string): Promise<{ success: boolean; error?: string }> => {
@@ -121,34 +103,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: '密码至少需要6位' }
     }
 
-    // 检查邮箱是否已存在
-    const users = getAllUsers()
-    if (users.some(user => user.email === email)) {
-      return { success: false, error: '该邮箱已被注册' }
-    }
-
-    // 创建新用户
-    const newUser: User = {
-      id: Date.now(), // 使用时间戳作为ID
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      passwordHash: btoa(password) // 使用 btoa 简单编码
-    }
-
-    // 保存用户
-    users.push(newUser)
-    saveAllUsers(users)
-
-    // 自动登录
-    setCurrentUser(newUser)
-    // 注册成功后立即保存到 localStorage（不等待 useEffect）
     try {
-      localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(newUser))
-    } catch (error) {
-      console.error('Failed to save user to localStorage after register:', error)
-    }
+      // 使用 Supabase Auth 注册
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password: password,
+        options: {
+          // 可以在这里添加额外的 metadata，但 profiles 表的触发器会自动创建记录
+          // emailRedirectTo: `${window.location.origin}/auth/callback`
+        }
+      })
 
-    return { success: true }
+      if (error) {
+        console.error('Registration error:', error)
+        
+        // 处理常见错误
+        if (error.message.includes('already registered') || error.message.includes('already exists')) {
+          return { success: false, error: '该邮箱已被注册' }
+        }
+        
+        return { success: false, error: error.message || '注册失败，请重试' }
+      }
+
+      if (!data.user) {
+        return { success: false, error: '注册失败，请重试' }
+      }
+
+      // 注册成功
+      // 注意：Supabase 默认需要邮箱确认，如果启用邮箱确认，用户状态可能是 unconfirmed
+      // 如果不需要邮箱确认，用户会自动登录，onAuthStateChange 会触发
+      
+      console.log('Registration successful:', data.user.email)
+      return { success: true }
+    } catch (err: any) {
+      console.error('Registration exception:', err)
+      return { success: false, error: err.message || '注册失败，请重试' }
+    }
   }
 
   // 登录
@@ -164,39 +154,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: '密码至少需要6位' }
     }
 
-    // 查找用户
-    const users = getAllUsers()
-    const user = users.find(u => u.email === email.trim().toLowerCase())
-
-    if (!user) {
-      return { success: false, error: '邮箱或密码错误' }
-    }
-
-    // 验证密码
-    const inputPasswordHash = btoa(password)
-    if (user.passwordHash !== inputPasswordHash) {
-      return { success: false, error: '邮箱或密码错误' }
-    }
-
-    // 登录成功
-    setCurrentUser(user)
-    // 登录成功后立即保存到 localStorage（不等待 useEffect）
     try {
-      localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(user))
-    } catch (error) {
-      console.error('Failed to save user to localStorage after login:', error)
+      // 使用 Supabase Auth 登录
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password: password,
+      })
+
+      if (error) {
+        console.error('Login error:', error)
+        
+        // 处理常见错误
+        if (error.message.includes('Invalid login credentials') || error.message.includes('invalid')) {
+          return { success: false, error: '邮箱或密码错误' }
+        }
+        
+        return { success: false, error: error.message || '登录失败，请重试' }
+      }
+
+      if (!data.user) {
+        return { success: false, error: '登录失败，请重试' }
+      }
+
+      // 登录成功
+      // onAuthStateChange 会自动触发，更新 currentUser
+      console.log('Login successful:', data.user.email)
+      return { success: true }
+    } catch (err: any) {
+      console.error('Login exception:', err)
+      return { success: false, error: err.message || '登录失败，请重试' }
     }
-    return { success: true }
   }
 
   // 登出
-  const logout = () => {
-    setCurrentUser(null)
-    // 登出时立即删除 localStorage（不等待 useEffect）
+  const logout = async (): Promise<void> => {
     try {
-      localStorage.removeItem(CURRENT_USER_STORAGE_KEY)
-    } catch (error) {
-      console.error('Failed to remove user from localStorage after logout:', error)
+      const { error } = await supabase.auth.signOut()
+      
+      if (error) {
+        console.error('Logout error:', error)
+      } else {
+        console.log('Logout successful')
+        // onAuthStateChange 会自动触发，将 currentUser 设为 null
+      }
+    } catch (err) {
+      console.error('Logout exception:', err)
     }
   }
 
@@ -219,4 +221,3 @@ export function useAuth() {
   }
   return context
 }
-

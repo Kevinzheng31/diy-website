@@ -30,7 +30,7 @@ export interface SupabaseProduct {
   categories?: Array<{
     id: string
     name: string
-    slug: string
+    slug?: string
   }> | null
 }
 
@@ -83,16 +83,18 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
   // 处理主图：优先使用 image_url，其次使用 image
   const mainImage = dbProduct.image_url || dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image'
   
-  // 处理分类：从 categories JOIN 数据获取分类名称
-  // 注意：products.category 字段已删除，所有分类信息通过 category_id JOIN categories 表获取
-  // 优先使用 API 已经处理好的 category 字段（字符串），如果没有则从 categories 数组获取
+  // 处理分类：优先使用 categories[0].name，然后 fallback 到 category，最后 '未分类'
   let categoryName = '未分类'
-  if (dbProduct.category && typeof dbProduct.category === 'string') {
-    // API 返回的数据中已经包含 category 字段（值为 categories.name）
-    categoryName = dbProduct.category
-  } else if (dbProduct.categories && Array.isArray(dbProduct.categories) && dbProduct.categories.length > 0) {
-    // 如果 API 没有处理，直接从 categories JOIN 数据获取
-    categoryName = dbProduct.categories[0].name
+  if (dbProduct.categories && Array.isArray(dbProduct.categories) && dbProduct.categories.length > 0) {
+    // 优先使用 categories 数组
+    categoryName = dbProduct.categories[0].name || '未分类'
+  } else if (dbProduct.category) {
+    // 其次使用 category 字段（可能是字符串或对象）
+    if (typeof dbProduct.category === 'string') {
+      categoryName = dbProduct.category
+    } else if (typeof dbProduct.category === 'object' && dbProduct.category.name) {
+      categoryName = dbProduct.category.name
+    }
   }
   
   // 生成多图数组：数据库只有单图，将其作为第一张，再添加一些占位图
