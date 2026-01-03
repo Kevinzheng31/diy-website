@@ -1,5 +1,7 @@
 // API 路由：创建订单
 // POST /api/orders
+export const runtime = 'nodejs';
+
 import { NextRequest, NextResponse } from 'next/server'
 import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
 import { cookies } from 'next/headers'
