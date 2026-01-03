@@ -29,21 +29,7 @@ interface CreateOrderRequest {
  */
 export async function POST(request: NextRequest) {
   try {
-    // 使用 @supabase/auth-helpers-nextjs 创建 Supabase 客户端
-    // 配置为服务器可读取 Cookie 模式
-    const supabase = createRouteHandlerClient(
-      { cookies },
-      {
-        cookies: {
-          name: 'sb-access-token',
-          lifetime: 60 * 60 * 24 * 7,
-          domain: '.pc-diy.vercel.app',
-          path: '/',
-          sameSite: 'lax',
-          secure: true
-        }
-      }
-    )
+    const supabase = createRouteHandlerClient({ cookies })
 
     const {
       data: { session }
