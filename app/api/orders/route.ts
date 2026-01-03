@@ -29,7 +29,14 @@ interface CreateOrderRequest {
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = createRouteHandlerClient(
+      { cookies },
+      {
+        cookieOptions: {
+          name: 'sb-auth-token',
+        }
+      }
+    )
 
     const {
       data: { session }
