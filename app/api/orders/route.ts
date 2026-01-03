@@ -39,7 +39,24 @@ export async function POST(request: NextRequest) {
       error: sessionError,
     } = await supabase.auth.getSession()
 
+    // 🔍 调试日志：排查 401 问题
+    console.log('SESSION_DEBUG', session)
+    console.log('SESSION_ERROR_DEBUG', sessionError)
+    const cookieStore = await cookies()
+    console.log('COOKIES_DEBUG', {
+      hasCookies: typeof cookieStore !== 'undefined',
+      cookieNames: cookieStore.getAll().map(c => c.name),
+      cookieCount: cookieStore.getAll().length
+    })
+
     if (sessionError || !session || !session.user) {
+      console.log('AUTH_FAILED_DEBUG', {
+        hasSessionError: !!sessionError,
+        hasSession: !!session,
+        hasUser: !!(session && session.user),
+        sessionErrorDetails: sessionError,
+        sessionDetails: session ? { hasUser: !!session.user, userId: session.user?.id } : null
+      })
       return NextResponse.json(
         {
           success: false,
