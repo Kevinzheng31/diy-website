@@ -92,8 +92,12 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     // 其次使用 category 字段（可能是字符串或对象）
     if (typeof dbProduct.category === 'string') {
       categoryName = dbProduct.category
-    } else if (typeof dbProduct.category === 'object' && dbProduct.category.name) {
-      categoryName = dbProduct.category.name
+    } else if (
+      typeof dbProduct.category === 'object' &&
+      dbProduct.category !== null &&
+      'name' in dbProduct.category
+    ) {
+      categoryName = (dbProduct.category as any).name
     }
   }
   
