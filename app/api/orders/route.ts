@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     // 使用 @supabase/auth-helpers-nextjs 创建 Supabase 客户端
     // 在 App Router 中，需要传入 cookies 函数
     const supabase = createRouteHandlerClient({
-      cookies,
+      cookies: () => cookies(),
     })
 
     // 1. 检查用户是否登录
