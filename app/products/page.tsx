@@ -33,18 +33,8 @@ function ProductsContent() {
         }
 
         if (result.data && Array.isArray(result.data)) {
-          // 🔍 调试：打印 API 返回的原始数据（前2条）
-          console.log('📥 API 返回的原始数据（前2条）:', JSON.stringify(result.data.slice(0, 2), null, 2))
-          
           // 转换数据格式
           const transformedProducts = result.data.map(transformProduct)
-          
-          // 🔍 调试：打印转换后的数据（前2条）
-          console.log('📤 转换后的数据（前2条）:', transformedProducts.slice(0, 2).map(p => ({
-            id: p.id,
-            name: p.name,
-            category: p.category
-          })))
           
           setAllProducts(transformedProducts)
         } else {
