@@ -42,20 +42,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [isHydrated, setIsHydrated] = useState(false)
 
-  // 初始化：从 Supabase session 获取当前用户
+  // 【修复】初始化：从 Supabase session 获取当前用户
+  // 确保 session 恢复完成后，设置 isHydrated = true
+  // 并且在 auth 状态变化时也设置 isHydrated = true，确保状态同步
   useEffect(() => {
     let mounted = true
 
     // 获取初始 session
     async function getInitialSession() {
       try {
+        console.log('[AuthStore] 开始获取初始 session')
         const { data: { session }, error } = await supabase.auth.getSession()
         
         if (error) {
-          console.error('Error getting session:', error)
+          console.error('[AuthStore] 获取 session 失败:', error)
           if (mounted) {
             setCurrentUser(null)
             setIsHydrated(true)
+            console.log('[AuthStore] Session 获取失败，设置 isHydrated = true')
           }
           return
         }
@@ -63,24 +67,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (mounted) {
           setCurrentUser(transformSupabaseUser(session?.user ?? null))
           setIsHydrated(true)
+          console.log('[AuthStore] 初始 session 获取完成，isHydrated = true, hasUser =', !!session?.user)
         }
       } catch (error) {
-        console.error('Failed to get initial session:', error)
+        console.error('[AuthStore] 获取初始 session 异常:', error)
         if (mounted) {
           setCurrentUser(null)
           setIsHydrated(true)
+          console.log('[AuthStore] 异常处理，设置 isHydrated = true')
         }
       }
     }
 
     getInitialSession()
 
-    // 监听 auth 状态变化
+    // 【修复】监听 auth 状态变化，确保在状态变化时也设置 isHydrated = true
+    // 原因：onAuthStateChange 可能在 getInitialSession 之前触发，需要确保 isHydrated 被设置
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Auth state changed:', event, session?.user?.email)
+      console.log('[AuthStore] Auth state changed:', event, session?.user?.email)
       
       if (mounted) {
         setCurrentUser(transformSupabaseUser(session?.user ?? null))
+        // 【修复】确保在 auth 状态变化时也设置 isHydrated = true
+        // 原因：如果 onAuthStateChange 在 getInitialSession 完成之前触发，需要确保 hydration 标记被设置
+        setIsHydrated(true)
+        console.log('[AuthStore] Auth state 更新完成，isHydrated = true, hasUser =', !!session?.user)
       }
     })
 

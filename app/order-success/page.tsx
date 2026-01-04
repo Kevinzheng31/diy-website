@@ -66,9 +66,12 @@ function OrderSuccessContent() {
           <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">订单信息</h2>
             <div className="space-y-3">
-              <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                <span className="text-gray-600">订单编号</span>
-                <span className="font-semibold text-gray-900">{orderId}</span>
+              <div className="py-2 border-b border-gray-100">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-gray-600">订单编号</span>
+                  <span className="font-semibold text-gray-900 font-mono text-sm">{orderId}</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">（该编号与数据库订单ID一致）</p>
               </div>
               <div className="flex justify-between items-center py-2">
                 <span className="text-gray-600">订单金额</span>

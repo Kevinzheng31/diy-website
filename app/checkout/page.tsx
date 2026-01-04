@@ -19,6 +19,7 @@ import { TAX_RATE, getTaxRatePercent } from '@/config/tax'
 import { formatPriceUSD } from '@/utils/price'
 import type { Part } from '@/data/parts'
 import Link from 'next/link'
+import { supabase } from '@/lib/supabaseClient'
 
 // 类型保护函数：判断是否为 NormalizedProduct 类型（用于区分 Part）
 function isNormalizedProduct(p: Part | NormalizedProduct): p is NormalizedProduct {
@@ -93,6 +94,7 @@ function CheckoutContent() {
   }, [items, isHydrated, isBuildMode])
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string>('')
 
   // 如果还未加载完成，显示加载状态
   if (!isHydrated || !isOrderHydrated || !isAuthHydrated) {
@@ -261,8 +263,127 @@ function CheckoutContent() {
     return `ORD${timestamp}${random}`
   }
 
+  // 创建订单到服务器（调用后端 API）
+  const createOrderOnServer = async (): Promise<{ success: boolean; orderId?: string; error?: string }> => {
+    try {
+      // 1. 刷新 session 以获取最新的 token（避免使用过期的 token）
+      // 说明：getSession() 只是从 localStorage 读取，可能返回过期的 token
+      // refreshSession() 会主动向服务器请求新的 token，确保 token 是有效的
+      const { data, error } = await supabase.auth.refreshSession()
+
+      // 调试日志：检查 refreshSession 的结果
+      console.log('[DEBUG] refreshSession result:', {
+        hasSession: !!data?.session,
+        accessTokenPreview: data?.session?.access_token?.substring(0, 12) + '...',
+        expiresAt: data?.session?.expires_at,
+        expiresAtDate: data?.session?.expires_at ? new Date(data?.session.expires_at * 1000).toISOString() : null,
+        now: Math.floor(Date.now() / 1000),
+        nowDate: new Date().toISOString(),
+        isExpired: data?.session?.expires_at ? Math.floor(Date.now() / 1000) > data.session.expires_at : null,
+        error: error?.message || null
+      })
+
+      if (error || !data.session) {
+        return {
+          success: false,
+          error: '请重新登录'
+        }
+      }
+
+      // 2. 从刷新后的 session 中读取 access_token 和 refresh_token
+      const accessToken = data.session.access_token
+      // refresh_token 暂时保留，但不传给 API（API 当前不使用 refresh_token）
+      const refreshToken = data.session.refresh_token
+
+      // 3. 准备订单项数据（只处理普通商品，API 只支持 product_id 为 string 的商品）
+      const apiItems = cartItemsWithProducts
+        .filter(item => item.type === 'product') // 只处理普通商品
+        .map(item => {
+          if (item.type === 'product') {
+            const price = isNormalizedProduct(item.product)
+              ? item.product.currentPrice
+              : item.product.price
+            return {
+              product_id: String(item.product.id), // API 要求 product_id 为 string
+              quantity: item.quantity,
+              price_each: price
+            }
+          }
+          return null
+        })
+        .filter((item): item is { product_id: string; quantity: number; price_each: number } => item !== null)
+
+      // 如果过滤后没有商品（说明只有 build 或 customBuild），提示用户
+      if (apiItems.length === 0 && cartItemsWithProducts.length > 0) {
+        return {
+          success: false,
+          error: '当前订单包含整机配置，暂不支持在线下单，请使用普通商品'
+        }
+      }
+
+      if (apiItems.length === 0) {
+        return {
+          success: false,
+          error: '购物车为空，无法创建订单'
+        }
+      }
+
+      // 4. 向后端发送请求
+      // 调试日志：检查发送的 token
+      console.log('[DEBUG] sending fetch with token:', {
+        headerTokenPreview: accessToken?.substring(0, 20) + '...',
+        tokenLength: accessToken?.length || 0,
+        itemsCount: apiItems.length
+      })
+
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({
+          items: apiItems,
+          shipping_name: formData.name.trim(),
+          shipping_phone: formData.phone.trim(),
+          shipping_address: formData.address.trim(),
+        })
+      })
+
+      // 5. 解析响应
+      const result = await response.json()
+
+      // 根据状态码处理响应
+      if (response.status === 200 || response.status === 201) {
+        // 成功
+        return {
+          success: true,
+          orderId: result.orderId || result.order_id  // 优先使用 orderId，兼容 order_id
+        }
+      } else if (response.status === 401) {
+        // 401 未授权
+        return {
+          success: false,
+          error: '登录已过期，请重新登录'
+        }
+      } else {
+        // 其他错误
+        return {
+          success: false,
+          error: result.message || '创建订单失败，请稍后再试'
+        }
+      }
+    } catch (error) {
+      console.error('创建订单失败:', error)
+      return {
+        success: false,
+        error: '网络错误，请检查网络连接后重试'
+      }
+    }
+  }
+
   // 处理提交订单
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     // 验证表单
@@ -271,82 +392,38 @@ function CheckoutContent() {
     }
 
     setIsSubmitting(true)
+    setSubmitError('') // 清除之前的错误
 
-    // 确保获取到正确的 userId（如果用户已登录）
-    const userId = currentUser?.id || null
+    try {
+      // 调用后端 API 创建订单
+      const result = await createOrderOnServer()
 
-    // 准备订单项数据（支持所有类型）
-    // 辅助函数：将 string id 转换为 number（用于 createOrder 的类型要求）
-    const idToNumber = (id: string | number): number => {
-      if (typeof id === 'number') return id
-      // 对于 string id，使用简单的 hash 转换为 number
-      let hash = 0
-      for (let i = 0; i < id.length; i++) {
-        const char = id.charCodeAt(i)
-        hash = ((hash << 5) - hash) + char
-        hash = hash & hash // 转换为 32 位整数
+      if (result.success && result.orderId) {
+        // 成功：清空购物车
+        if (!isBuildMode) {
+          clearCart()
+        }
+
+        // 跳转到订单成功页面，传递订单编号和总价
+        router.push(`/order-success?orderId=${result.orderId}&total=${grandTotal}`)
+      } else {
+        // 失败：显示错误信息
+        const errorMessage = result.error || '创建订单失败，请稍后再试'
+        setSubmitError(errorMessage)
+
+        // 如果是 401 错误，跳转到登录页
+        if (errorMessage.includes('登录') || errorMessage.includes('过期')) {
+          setTimeout(() => {
+            router.push('/login?redirect=' + encodeURIComponent('/checkout' + (isBuildMode ? '?mode=build' : '')))
+          }, 2000) // 2秒后跳转，让用户看到错误提示
+        }
       }
-      return Math.abs(hash)
+    } catch (error) {
+      console.error('提交订单异常:', error)
+      setSubmitError('提交订单时发生错误，请稍后再试')
+    } finally {
+      setIsSubmitting(false)
     }
-
-    const orderItems = cartItemsWithProducts.map((item) => {
-      if (item.type === 'product') {
-        // 使用类型保护函数进行类型缩小
-        const price = isNormalizedProduct(item.product)
-          ? item.product.currentPrice
-          : item.product.price
-        return {
-          id: idToNumber(item.product.id),
-          quantity: item.quantity,
-          price
-        }
-      } else if (item.type === 'build') {
-        return {
-          id: idToNumber(item.build.id),
-          quantity: item.quantity,
-          price: item.build.totalPrice
-        }
-      } else {
-        return {
-          id: item.customBuild.id, // CustomBuildData.id 已经是 number
-          quantity: item.quantity,
-          price: item.customBuild.price
-        }
-      }
-    })
-
-    // 创建订单（包含所有金额字段）
-    const orderId = createOrder(
-      userId,
-      orderItems,
-      grandTotal,
-      {
-        name: formData.name,
-        phone: formData.phone,
-        address: formData.address,
-        note: formData.note || undefined
-      },
-      {
-        itemsTotal,
-        taxAmount,
-        shippingFee,
-        grandTotal
-      }
-    )
-
-      // 根据模式处理
-      if (isBuildMode) {
-        // build 模式：不清空购物车，但标记 orderDraft 为已支付（在支付成功页面处理）
-        // 这里不做任何操作，保持 orderDraft 直到支付成功
-      } else {
-        // 普通模式：清空购物车
-        clearCart()
-      }
-
-      // 跳转到支付页面
-      setTimeout(() => {
-        router.push(`/checkout/pay?orderId=${orderId}`)
-      }, 100)
   }
 
   // 检查表单是否有效
@@ -364,6 +441,13 @@ function CheckoutContent() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* 左侧：收货信息表单 */}
             <div className="lg:col-span-2 space-y-6">
+              {/* 错误提示 */}
+              {submitError && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <p className="text-sm text-red-600">{submitError}</p>
+                </div>
+              )}
+
               {/* 收货信息 */}
               <div className="bg-white border border-gray-200 rounded-lg p-6">
                 <h2 className="text-xl font-semibold text-gray-900 mb-4">收货信息</h2>
@@ -551,7 +635,7 @@ function CheckoutContent() {
                       : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                   }`}
                 >
-                  {isSubmitting ? '提交中...' : '提交订单'}
+                  {isSubmitting ? '正在提交订单...' : '提交订单'}
                 </button>
 
                 {isBuildMode ? (
