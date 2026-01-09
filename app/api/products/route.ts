@@ -109,10 +109,27 @@ export async function GET(request: NextRequest) {
       console.log('🔍 第一条商品的 category_id:', data[0].category_id)
     }
 
-    // 处理数据：统一分类字段
+    // 处理数据：统一分类字段和图片字段
     // 注意：products.category 字段已删除，所有分类信息从 categories 表 JOIN 获取
     // 使用 category:categories!category_id 语法后，category 是单个对象（不是数组）
     const processedData = (data || []).map((product: any) => {
+      // 处理图片：优先使用 main_image_url，否则使用 image_url（兼容旧数据）
+      const imageUrl = product.main_image_url || product.image_url || null
+      
+      // 处理画廊：确保 gallery 是数组格式
+      let gallery: string[] = []
+      if (product.gallery) {
+        if (Array.isArray(product.gallery)) {
+          gallery = product.gallery
+        } else if (typeof product.gallery === 'string') {
+          try {
+            gallery = JSON.parse(product.gallery)
+          } catch {
+            gallery = []
+          }
+        }
+      }
+      
       // 如果有关联的 category 对象，使用 category 的信息
       if (product.category && typeof product.category === 'object' && product.category.name) {
         return {
@@ -120,6 +137,9 @@ export async function GET(request: NextRequest) {
           category: product.category.name, // 使用 category.name（用于前端显示）
           category_slug: product.category.slug, // 添加 category_slug 字段
           category_id: product.category.id || product.category_id,
+          main_image_url: imageUrl, // 统一图片字段
+          image_url: imageUrl, // 兼容旧字段
+          gallery: gallery, // 画廊数组
         }
       } 
       // 如果没有分类信息（category_id 存在但 JOIN 失败，或 category_id 为 null）
@@ -130,6 +150,9 @@ export async function GET(request: NextRequest) {
           category: '未分类', // 默认值
           category_slug: null,
           category_id: product.category_id || null,
+          main_image_url: imageUrl, // 统一图片字段
+          image_url: imageUrl, // 兼容旧字段
+          gallery: gallery, // 画廊数组
         }
       }
     })

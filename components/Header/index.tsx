@@ -74,7 +74,7 @@ export default function Header() {
               首页
             </Link>
             <Link 
-              href="/deals" 
+              href="/deals?from=super" 
               className={`nav-deals-button ${
                 isActive('/deals') ? 'nav-deals-active' : ''
               }`}
@@ -302,7 +302,7 @@ export default function Header() {
                 首页
               </Link>
               <Link 
-                href="/deals" 
+                href="/deals?from=super" 
                 className={`nav-deals-button ${
                   isActive('/deals') ? 'nav-deals-active' : ''
                 }`}

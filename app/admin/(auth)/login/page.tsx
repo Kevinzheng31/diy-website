@@ -1,9 +1,11 @@
+// uses shared form styles
 'use client'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import { FormInput, FormField } from '@/components/admin/Form'
 
 export default function AdminLoginPage() {
   const router = useRouter()
@@ -179,41 +181,33 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* 邮箱 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                邮箱
-              </label>
-              <input
+            <FormField label="邮箱" required>
+              <FormInput
                 type="email"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)
                   setError('')
                 }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg text-gray-900 caret-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="请输入邮箱"
                 required
               />
-            </div>
+            </FormField>
 
             {/* 密码 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                密码
-              </label>
-              <input
+            <FormField label="密码" required>
+              <FormInput
                 type="password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value)
                   setError('')
                 }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg text-gray-900 caret-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="请输入密码（至少6位）"
                 required
                 minLength={6}
               />
-            </div>
+            </FormField>
 
             {/* 登录按钮 */}
             <button

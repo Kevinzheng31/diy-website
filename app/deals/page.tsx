@@ -1,72 +1,302 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import ProductCard from '@/components/ProductCard'
-import { transformProduct, SupabaseProduct, NormalizedProduct } from '@/types/product'
 
-type DealCondition = 'used' | 'like_new' | 'new' | 'all'
+// 统一的产品数据类型（适配不同数据源）
+interface DealProduct {
+  id: string
+  name: string
+  image: string
+  originalPrice: number
+  currentPrice: number
+  badge?: string
+  link: string
+}
 
-export default function DealsPage() {
-  const [activeTab, setActiveTab] = useState<DealCondition>('all')
-  const [products, setProducts] = useState<NormalizedProduct[]>([])
+type SectionType = 'today' | 'hot' | 'new' | 'super' | 'all'
+
+function DealsContent() {
+  const searchParams = useSearchParams()
+  const [activeSection, setActiveSection] = useState<SectionType>('all')
+  const [products, setProducts] = useState<DealProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // 加载特惠商品
+  // 根据 URL 参数 from 设置默认展示专区（只做一次）
   useEffect(() => {
-    async function loadDealProducts() {
+    const from = searchParams.get('from')
+    if (from === 'today') {
+      setActiveSection('today')
+    } else if (from === 'hot') {
+      setActiveSection('hot')
+    } else if (from === 'new') {
+      setActiveSection('new')
+    } else if (from === 'super') {
+      setActiveSection('super')
+    } else {
+      setActiveSection('all')
+    }
+  }, [searchParams])
+
+  // 根据 activeSection 加载不同的数据源
+  useEffect(() => {
+    async function loadProducts() {
       try {
         setLoading(true)
         setError(null)
 
-        // 构建查询URL
-        let url = '/api/products/deals'
-        if (activeTab !== 'all') {
-          url += `?condition=${activeTab}`
+        let apiUrl = ''
+        let dataTransformer: (data: any[]) => DealProduct[] = () => []
+
+        switch (activeSection) {
+          case 'today':
+            apiUrl = '/api/home/daily-deals'
+            dataTransformer = (data: any[]) => {
+              return data
+                .filter((item: any) => item.product && item.product.id)
+                .map((item: any) => ({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '特价',
+                  link: `/products/${item.product.id}`,
+                }))
+            }
+            break
+
+          case 'hot':
+            apiUrl = '/api/home/hot-products'
+            dataTransformer = (data: any[]) => {
+              return data
+                .filter((item: any) => item.product && item.product.id)
+                .map((item: any) => ({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '热销',
+                  link: `/products/${item.product.id}`,
+                }))
+            }
+            break
+
+          case 'new':
+            apiUrl = '/api/home/new-products'
+            dataTransformer = (data: any[]) => {
+              return data
+                .filter((item: any) => item.product && item.product.id)
+                .map((item: any) => ({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '新品',
+                  link: `/products/${item.product.id}`,
+                }))
+            }
+            break
+
+          case 'super':
+            apiUrl = '/api/deals'
+            dataTransformer = (data: any[]) => {
+              return data.map((item: any) => {
+                const finalDealPrice = item.deal_price || 
+                  (item.discount_percent 
+                    ? item.original_price * (1 - item.discount_percent / 100)
+                    : item.original_price)
+                
+                let badge = '特惠'
+                if (item.deal_type === 'used') badge = '二手'
+                else if (item.deal_type === 'like_new') badge = '基本全新'
+                else if (item.deal_type === 'new_deal') badge = '全新特惠'
+
+                return {
+                  id: item.id,
+                  name: item.title,
+                  image: item.cover_image || '',
+                  originalPrice: item.original_price,
+                  currentPrice: finalDealPrice,
+                  badge,
+                  link: `/deals/${item.id}`,
+                }
+              })
+            }
+            break
+
+          case 'all':
+          default:
+            // 全部：合并所有数据源
+            apiUrl = ''
+            break
         }
 
-        const response = await fetch(url)
-        const result = await response.json()
+        if (activeSection === 'all') {
+          // 全部：加载所有数据源并合并
+          const [todayRes, hotRes, newRes, superRes] = await Promise.all([
+            fetch('/api/home/daily-deals', { cache: 'no-store' }),
+            fetch('/api/home/hot-products', { cache: 'no-store' }),
+            fetch('/api/home/new-products', { cache: 'no-store' }),
+            fetch('/api/deals', { cache: 'no-store' }),
+          ])
 
-        if (result.error) {
-          setError(result.error.message || '加载失败')
-          setProducts([])
-          return
+          const [todayData, hotData, newData, superData] = await Promise.all([
+            todayRes.json(),
+            hotRes.json(),
+            newRes.json(),
+            superRes.json(),
+          ])
+
+          const allProducts: DealProduct[] = []
+
+          // 今日特价
+          if (todayData.data && Array.isArray(todayData.data)) {
+            todayData.data
+              .filter((item: any) => item.product && item.product.id)
+              .forEach((item: any) => {
+                allProducts.push({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '特价',
+                  link: `/products/${item.product.id}`,
+                })
+              })
+          }
+
+          // 热销产品
+          if (hotData.data && Array.isArray(hotData.data)) {
+            hotData.data
+              .filter((item: any) => item.product && item.product.id)
+              .forEach((item: any) => {
+                allProducts.push({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '热销',
+                  link: `/products/${item.product.id}`,
+                })
+              })
+          }
+
+          // 新品上市
+          if (newData.data && Array.isArray(newData.data)) {
+            newData.data
+              .filter((item: any) => item.product && item.product.id)
+              .forEach((item: any) => {
+                allProducts.push({
+                  id: item.product.id,
+                  name: item.product.name,
+                  image: item.product.image_url || '',
+                  originalPrice: item.product.price_original || 0,
+                  currentPrice: item.product.price_current || 0,
+                  badge: '新品',
+                  link: `/products/${item.product.id}`,
+                })
+              })
+          }
+
+          // 超级特惠
+          if (superData.data && Array.isArray(superData.data)) {
+            superData.data.forEach((item: any) => {
+              const finalDealPrice = item.deal_price || 
+                (item.discount_percent 
+                  ? item.original_price * (1 - item.discount_percent / 100)
+                  : item.original_price)
+              
+              let badge = '特惠'
+              if (item.deal_type === 'used') badge = '二手'
+              else if (item.deal_type === 'like_new') badge = '基本全新'
+              else if (item.deal_type === 'new_deal') badge = '全新特惠'
+
+              allProducts.push({
+                id: item.id,
+                name: item.title,
+                image: item.cover_image || '',
+                originalPrice: item.original_price,
+                currentPrice: finalDealPrice,
+                badge,
+                link: `/deals/${item.id}`,
+              })
+            })
+          }
+
+          // 去重：同一商品只保留一个
+          const productMap = new Map<string, DealProduct>()
+          allProducts.forEach((product) => {
+            if (!productMap.has(product.id)) {
+              productMap.set(product.id, product)
+            }
+          })
+
+          setProducts(Array.from(productMap.values()))
+        } else {
+          // 单个专区：加载对应数据源
+          const response = await fetch(apiUrl, { cache: 'no-store' })
+          const result = await response.json()
+
+          if (result.error) {
+            throw new Error(result.error || '加载失败')
+          }
+
+          if (!result.data || !Array.isArray(result.data)) {
+            setProducts([])
+            return
+          }
+
+          const transformedProducts = dataTransformer(result.data)
+          setProducts(transformedProducts)
         }
-
-        const dbProducts = (result.data || []) as SupabaseProduct[]
-        const normalizedProducts = dbProducts.map(transformProduct)
-        setProducts(normalizedProducts)
-      } catch (err) {
-        console.error('Failed to load deal products:', err)
-        setError('加载失败，请稍后重试')
+      } catch (err: any) {
+        console.error('[DealsPage] 加载失败:', err)
+        setError(err.message || '加载失败，请稍后重试')
         setProducts([])
       } finally {
         setLoading(false)
       }
     }
 
-    loadDealProducts()
-  }, [activeTab])
+    loadProducts()
+  }, [activeSection])
 
-  const tabs = [
-    { id: 'all' as DealCondition, label: '全部', count: null },
-    { id: 'used' as DealCondition, label: '二手', count: null },
-    { id: 'like_new' as DealCondition, label: '基本全新', count: null },
-    { id: 'new' as DealCondition, label: '全新特惠', count: null },
-  ]
+  // 获取当前专区的标题和描述
+  const getSectionInfo = () => {
+    switch (activeSection) {
+      case 'today':
+        return { title: '今日特价', subtitle: '限时优惠，错过再等一年' }
+      case 'hot':
+        return { title: '热销产品', subtitle: '最受欢迎的产品推荐' }
+      case 'new':
+        return { title: '新品上市', subtitle: '最新上架的产品推荐' }
+      case 'super':
+        return { title: '超级特惠', subtitle: '精选二手 / 开箱 / 全新特价，性价比爆表！' }
+      case 'all':
+      default:
+        return { title: '全部特惠', subtitle: '所有特惠商品一览' }
+    }
+  }
+
+  const sectionInfo = getSectionInfo()
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="container mx-auto px-4 py-8">
-        {/* 炫酷 Banner */}
+        {/* Banner */}
         <div className="deals-banner">
           <div className="deals-banner-content">
             <div className="deals-banner-text">
-              <h1 className="deals-banner-title">🔥 超级特惠</h1>
+              <h1 className="deals-banner-title">🔥 {sectionInfo.title}</h1>
               <p className="deals-banner-subtitle">
-                精选二手 / 开箱 / 全新特价<br />
-                性价比爆表！
+                {sectionInfo.subtitle}
               </p>
               <a 
                 href="#deals-list" 
@@ -79,7 +309,7 @@ export default function DealsPage() {
                   }
                 }}
               >
-                👉 立即查看特惠
+                👉 立即查看
               </a>
             </div>
             <div className="deals-banner-icon">
@@ -89,7 +319,6 @@ export default function DealsPage() {
                 xmlns="http://www.w3.org/2000/svg"
                 className="w-full h-full"
               >
-                {/* 礼物盒 */}
                 <rect
                   x="20"
                   y="30"
@@ -100,7 +329,6 @@ export default function DealsPage() {
                   stroke="rgba(255, 255, 255, 0.6)"
                   strokeWidth="2"
                 />
-                {/* 礼物带 */}
                 <line
                   x1="50"
                   y1="30"
@@ -117,14 +345,12 @@ export default function DealsPage() {
                   stroke="rgba(255, 255, 255, 0.6)"
                   strokeWidth="2"
                 />
-                {/* 蝴蝶结 */}
                 <path
                   d="M 50 30 Q 45 25 40 30 Q 45 35 50 30 Q 55 35 60 30 Q 55 25 50 30"
                   fill="rgba(255, 255, 255, 0.5)"
                   stroke="rgba(255, 255, 255, 0.7)"
                   strokeWidth="1.5"
                 />
-                {/* 闪电折扣图标 */}
                 <path
                   d="M 35 45 L 45 45 L 40 60 L 55 60 L 50 75 L 65 45 L 55 45 L 60 30 L 45 30 Z"
                   fill="rgba(255, 255, 255, 0.8)"
@@ -136,30 +362,11 @@ export default function DealsPage() {
           </div>
         </div>
 
-        {/* Tab 分类 */}
-        <div className="mb-6 border-b border-gray-200">
-          <div className="flex space-x-1 overflow-x-auto">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-6 py-3 font-semibold text-sm whitespace-nowrap transition-colors border-b-2 ${
-                  activeTab === tab.id
-                    ? 'border-blue-600 text-blue-600 bg-blue-50'
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* 加载状态 */}
         {loading && (
           <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">正在加载特惠商品...</p>
+            <p className="text-gray-600">正在加载商品...</p>
           </div>
         )}
 
@@ -176,11 +383,10 @@ export default function DealsPage() {
                     image={product.image}
                     originalPrice={product.originalPrice}
                     currentPrice={product.currentPrice}
-                    reviews={product.reviews}
+                    reviews={0}
                     badge={product.badge}
-                    link={`/products/${product.id}`}
+                    link={product.link}
                     dealMode={true}
-                    condition={product.condition}
                   />
                 ))}
               </div>
@@ -188,17 +394,17 @@ export default function DealsPage() {
               <div className="max-w-md mx-auto text-center py-16 px-6 bg-gradient-to-br from-indigo-50 via-pink-50 to-cyan-50 rounded-xl border border-indigo-100 shadow-sm">
                 <div className="text-6xl mb-4">🎁</div>
                 <h2 className="text-2xl font-semibold text-gray-800 mb-3">
-                  暂无特惠商品
+                  暂无商品
                 </h2>
                 <p className="text-gray-600 text-base">
-                  新的优惠上线后会第一时间出现在这里。
+                  新的商品上线后会第一时间出现在这里。
                 </p>
               </div>
             )}
           </>
         )}
 
-        {/* 错误状态 - 仅在真正的API错误时显示 */}
+        {/* 错误状态 */}
         {error && !loading && (
           <div className="text-center py-12 bg-red-50 rounded-lg border border-red-200">
             <svg
@@ -223,3 +429,17 @@ export default function DealsPage() {
   )
 }
 
+export default function DealsPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">加载中...</p>
+        </div>
+      </div>
+    }>
+      <DealsContent />
+    </Suspense>
+  )
+}

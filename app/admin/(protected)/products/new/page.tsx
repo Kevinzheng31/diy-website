@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createProduct, CreateProductData } from '@/lib/supabase/products'
 import { supabase } from '@/lib/supabaseClient'
+import ImageUpload from '@/components/admin/ImageUpload'
 
 interface FormData {
   name: string
@@ -14,6 +15,7 @@ interface FormData {
   price_current: string
   stock: string
   status: 'active' | 'hidden'
+  image_url: string  // 商品图片 URL（必填）
 }
 
 interface FormErrors {
@@ -22,6 +24,7 @@ interface FormErrors {
   price_current?: string
   stock?: string
   price_original?: string
+  image_url?: string  // 图片错误
 }
 
 interface Category {
@@ -41,6 +44,7 @@ export default function NewProductPage() {
     price_current: '',
     stock: '0',
     status: 'active',
+    image_url: '',  // 商品图片 URL
   })
   const [errors, setErrors] = useState<FormErrors>({})
   const [isLoading, setIsLoading] = useState(false)
@@ -146,6 +150,12 @@ export default function NewProductPage() {
       }
     }
 
+    // 验证 image_url（必填）
+    if (!formData.image_url.trim()) {
+      newErrors.image_url = '请上传商品图片'
+      console.warn('验证失败: 请上传商品图片')
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -188,7 +198,7 @@ export default function NewProductPage() {
         price_current: parseFloat(formData.price_current),
         stock: parseInt(formData.stock),
         status: formData.status,
-        image_url: null, // 暂时不处理图片
+        image_url: formData.image_url.trim() || null, // 商品图片 URL
         specs: null, // 暂时不处理规格
       }
       
@@ -210,22 +220,22 @@ export default function NewProductPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen surface-variant">
       <div className="container mx-auto px-4 py-8">
         {/* 页面标题和返回按钮 */}
         <div className="mb-6">
           <button
             onClick={handleBack}
-            className="text-gray-600 hover:text-gray-900 font-medium mb-4 inline-flex items-center gap-1 transition-colors"
+            className="text-secondary hover:text-primary font-medium mb-4 inline-flex items-center gap-1 transition-colors"
           >
             <span>⬅</span>
             <span>返回</span>
           </button>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">添加商品</h1>
+          <h1 className="section-title text-3xl font-bold mt-2">添加商品</h1>
         </div>
 
         {/* 表单 */}
-        <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8">
+        <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* 提交错误提示 */}
             {submitError && (
@@ -236,7 +246,7 @@ export default function NewProductPage() {
 
             {/* 商品名称 */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-primary mb-2">
                 商品名称 <span className="text-red-500">*</span>
               </label>
               <input
@@ -244,7 +254,7 @@ export default function NewProductPage() {
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
-                className={`w-full px-4 py-2 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                className={`form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.name ? 'border-red-300' : 'border-gray-300'
                 }`}
                 placeholder="请输入商品名称"
@@ -257,7 +267,7 @@ export default function NewProductPage() {
 
             {/* 商品描述 */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-primary mb-2">
                 商品描述
               </label>
               <textarea
@@ -265,18 +275,32 @@ export default function NewProductPage() {
                 value={formData.description}
                 onChange={handleChange}
                 rows={4}
-                className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-input w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="请输入商品描述（可选）"
+              />
+            </div>
+
+            {/* 商品图片 */}
+            <div>
+              <label className="block text-sm font-medium text-primary mb-2">
+                商品图片 <span className="text-red-500">*</span>
+              </label>
+              <ImageUpload
+                value={formData.image_url}
+                onChange={(url) => setFormData(prev => ({ ...prev, image_url: url }))}
+                bucket="product-images"
+                error={errors.image_url}
+                required
               />
             </div>
 
             {/* 分类 */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-primary mb-2">
                 分类 <span className="text-red-500">*</span>
               </label>
               {categoriesLoading ? (
-                <div className="w-full px-4 py-2 bg-gray-100 text-gray-500 border border-gray-300 rounded-lg">
+                <div className="w-full px-4 py-2 surface-variant text-muted border border-gray-300 rounded-lg">
                   加载分类中...
                 </div>
               ) : categories.length === 0 ? (
@@ -289,7 +313,7 @@ export default function NewProductPage() {
                     name="category_id"
                     value={formData.category_id}
                     onChange={handleChange}
-                    className={`w-full px-4 py-2 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    className={`form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                       errors.category_id ? 'border-red-300' : 'border-gray-300'
                     }`}
                     required
@@ -312,7 +336,7 @@ export default function NewProductPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* 原价 */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-primary mb-2">
                   原价
                 </label>
                 <input
@@ -322,7 +346,7 @@ export default function NewProductPage() {
                   onChange={handleChange}
                   step="0.01"
                   min="0"
-                  className={`w-full px-4 py-2 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  className={`form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                     errors.price_original ? 'border-red-300' : 'border-gray-300'
                   }`}
                   placeholder="0.00"
@@ -334,7 +358,7 @@ export default function NewProductPage() {
 
               {/* 当前价格 */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-primary mb-2">
                   当前价格 <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -344,7 +368,7 @@ export default function NewProductPage() {
                   onChange={handleChange}
                   step="0.01"
                   min="0.01"
-                  className={`w-full px-4 py-2 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  className={`form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                     errors.price_current ? 'border-red-300' : 'border-gray-300'
                   }`}
                   placeholder="0.00"
@@ -358,7 +382,7 @@ export default function NewProductPage() {
 
             {/* 库存 */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-primary mb-2">
                 库存 <span className="text-red-500">*</span>
               </label>
               <input
@@ -367,7 +391,7 @@ export default function NewProductPage() {
                 value={formData.stock}
                 onChange={handleChange}
                 min="0"
-                className={`w-full px-4 py-2 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                className={`form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.stock ? 'border-red-300' : 'border-gray-300'
                 }`}
                 placeholder="0"
@@ -380,14 +404,14 @@ export default function NewProductPage() {
 
             {/* 状态 */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-primary mb-2">
                 状态 <span className="text-red-500">*</span>
               </label>
               <select
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-input w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               >
                 <option value="active">上架</option>
@@ -402,15 +426,15 @@ export default function NewProductPage() {
                 disabled={isLoading}
                 className={`px-6 py-3 rounded-lg font-semibold transition-colors ${
                   isLoading
-                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-gray-300 text-muted cursor-not-allowed'
+                    : 'bg-blue-600 text-on-dark hover:bg-blue-700'
                 }`}
               >
                 {isLoading ? '创建中...' : '创建商品'}
               </button>
               <Link
                 href="/admin/products"
-                className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-semibold"
+                className="px-6 py-3 bg-gray-200 text-primary rounded-lg hover:bg-gray-300 transition-colors font-semibold"
               >
                 取消
               </Link>

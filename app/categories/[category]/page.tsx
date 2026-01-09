@@ -9,6 +9,8 @@ import { getCategoryByRoute } from '@/data/categoryMapping'
 import { filterProducts, extractBrands } from '@/utils/filterProducts'
 import { parseFilterParams } from '@/utils/urlParams'
 import { transformProduct, NormalizedProduct } from '@/types/product'
+import { getCategoryImage } from '@/utils/getCategoryImage'
+import type { Category } from '@/types/category'
 import Link from 'next/link'
 
 function CategoryContent() {
@@ -20,6 +22,7 @@ function CategoryContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [categoryInfo, setCategoryInfo] = useState<ReturnType<typeof getCategoryByRoute> | null>(null)
+  const [categoryData, setCategoryData] = useState<Category | null>(null) // 从 API 获取的分类数据（包含图片）
 
   // 监听来自 Header 的打开筛选 Drawer 事件
   useEffect(() => {
@@ -32,10 +35,30 @@ function CategoryContent() {
     }
   }, [])
 
-  // 1. 检查分类是否存在
+  // 1. 检查分类是否存在并加载分类数据
   useEffect(() => {
     const info = getCategoryByRoute(categoryRoute)
     setCategoryInfo(info)
+    
+    // 从 API 加载分类数据（包含图片）
+    async function loadCategoryData() {
+      try {
+        const response = await fetch('/api/categories')
+        const result = await response.json()
+        
+        if (result.data && Array.isArray(result.data)) {
+          // 根据 slug 查找匹配的分类
+          const matchedCategory = result.data.find((cat: Category) => cat.slug === categoryRoute)
+          if (matchedCategory) {
+            setCategoryData(matchedCategory)
+          }
+        }
+      } catch (err) {
+        console.error('加载分类数据失败:', err)
+      }
+    }
+    
+    loadCategoryData()
     
     // 如果分类存在，从 API 获取该分类下的商品
     if (info) {
@@ -166,8 +189,16 @@ function CategoryContent() {
           <div className="mb-6 flex items-center justify-between">
             <div>
               <div className="flex items-center space-x-3 mb-2">
-                <span className="text-4xl">{categoryInfo?.icon}</span>
-                <h1 className="text-4xl font-bold text-gray-900">{categoryInfo?.displayName || '分类'}</h1>
+                {categoryData && categoryData.image_url ? (
+                  <img
+                    src={getCategoryImage(categoryData)}
+                    alt={categoryData.name}
+                    className="w-16 h-16 object-cover rounded-lg"
+                  />
+                ) : (
+                  <span className="text-4xl">{categoryInfo?.icon}</span>
+                )}
+                <h1 className="text-4xl font-bold text-gray-900">{categoryInfo?.displayName || categoryData?.name || '分类'}</h1>
               </div>
               <p className="text-gray-600">
                 共找到 <span className="font-semibold text-blue-600">{filteredProducts.length}</span> 个产品

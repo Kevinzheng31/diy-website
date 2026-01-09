@@ -33,11 +33,11 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen surface-variant">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">加载中...</p>
+            <p className="text-secondary">加载中...</p>
           </div>
         </div>
       </div>
@@ -46,7 +46,7 @@ export default function AdminPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen surface-variant">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-red-600">加载失败: {error}</p>
@@ -57,18 +57,18 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen surface-variant">
       <div className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Admin Dashboard</h1>
+        <h1 className="section-title text-3xl font-bold mb-8">Admin Dashboard</h1>
 
         {/* 统计卡片 */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {/* 商品总数 */}
-          <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
+          <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">商品总数</p>
-                <p className="text-3xl font-bold text-gray-900">{stats.totalProducts}</p>
+              <div className="card-content">
+                <p className="text-sm font-medium text-secondary mb-1">商品总数</p>
+                <p className="text-3xl font-bold text-primary">{stats.totalProducts}</p>
               </div>
               <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
                 <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -79,11 +79,11 @@ export default function AdminPage() {
           </div>
 
           {/* 特惠商品数 */}
-          <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
+          <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">特惠商品</p>
-                <p className="text-3xl font-bold text-gray-900">{stats.totalDeals}</p>
+              <div className="card-content">
+                <p className="text-sm font-medium text-secondary mb-1">特惠商品</p>
+                <p className="text-3xl font-bold text-primary">{stats.totalDeals}</p>
               </div>
               <div className="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center">
                 <svg className="w-6 h-6 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -94,11 +94,11 @@ export default function AdminPage() {
           </div>
 
           {/* 分类数量 */}
-          <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
+          <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">分类数量</p>
-                <p className="text-3xl font-bold text-gray-900">{stats.totalCategories}</p>
+              <div className="card-content">
+                <p className="text-sm font-medium text-secondary mb-1">分类数量</p>
+                <p className="text-3xl font-bold text-primary">{stats.totalCategories}</p>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
                 <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -110,20 +110,69 @@ export default function AdminPage() {
         </div>
 
         {/* 快速操作 */}
-        <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">快速操作</h2>
+        <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6">
+          <h2 className="section-title text-xl font-semibold mb-4">快速操作</h2>
           <div className="flex flex-wrap gap-4">
             <Link
               href="/admin/products"
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+              className="px-6 py-3 bg-blue-600 text-on-dark rounded-lg hover:bg-blue-700 transition-colors font-semibold"
             >
               商品管理
             </Link>
             <Link
               href="/admin/products/new"
-              className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-semibold"
+              className="px-6 py-3 bg-green-600 text-on-dark rounded-lg hover:bg-green-700 transition-colors font-semibold"
             >
               ➕ 添加商品
+            </Link>
+            <Link
+              href="/admin/categories"
+              className="px-6 py-3 bg-purple-600 text-on-dark rounded-lg hover:bg-purple-700 transition-colors font-semibold"
+            >
+              📁 分类管理
+            </Link>
+          </div>
+        </div>
+
+        {/* 首页内容管理 */}
+        <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6 mt-6">
+          <h2 className="section-title text-xl font-semibold mb-4">首页内容管理</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Link
+              href="/admin/home/banners"
+              className="px-6 py-4 bg-purple-600 text-on-dark rounded-lg hover:bg-purple-700 transition-colors font-semibold text-center"
+            >
+              🖼️ 轮播管理
+            </Link>
+            <Link
+              href="/admin/daily-deals"
+              className="px-6 py-4 bg-pink-600 text-on-dark rounded-lg hover:bg-pink-700 transition-colors font-semibold text-center"
+            >
+              🎯 今日特价
+            </Link>
+            <Link
+              href="/admin/home/hot-products"
+              className="px-6 py-4 bg-orange-600 text-on-dark rounded-lg hover:bg-orange-700 transition-colors font-semibold text-center"
+            >
+              🔥 热销产品管理
+            </Link>
+            <Link
+              href="/admin/home/new-products"
+              className="px-6 py-4 bg-teal-600 text-on-dark rounded-lg hover:bg-teal-700 transition-colors font-semibold text-center"
+            >
+              ✨ 新品上市
+            </Link>
+            <Link
+              href="/admin/home/build-recommendations"
+              className="px-6 py-4 bg-indigo-600 text-on-dark rounded-lg hover:bg-indigo-700 transition-colors font-semibold text-center"
+            >
+              🖥️ 装机配置
+            </Link>
+            <Link
+              href="/admin/super-deals"
+              className="px-6 py-4 bg-red-600 text-on-dark rounded-lg hover:bg-red-700 transition-colors font-semibold text-center"
+            >
+              ⭐ 超级特惠
             </Link>
           </div>
         </div>

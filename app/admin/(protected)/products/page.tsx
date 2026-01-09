@@ -179,11 +179,11 @@ export default function AdminProductsPage() {
   // 加载状态
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen surface-variant">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">加载中...</p>
+            <p className="text-secondary">加载中...</p>
           </div>
         </div>
       </div>
@@ -193,13 +193,13 @@ export default function AdminProductsPage() {
   // 错误状态
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen surface-variant">
         <div className="container mx-auto px-4 py-8">
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-red-600">加载失败: {error}</p>
             <button
               onClick={() => window.location.reload()}
-              className="mt-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+              className="mt-2 px-4 py-2 bg-red-600 text-on-dark rounded-lg hover:bg-red-700 transition-colors"
             >
               重试
             </button>
@@ -210,7 +210,7 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen surface-variant">
       <div className="container mx-auto px-4 py-8">
         {/* 页面标题和返回按钮 */}
         <div className="mb-6">
@@ -218,16 +218,16 @@ export default function AdminProductsPage() {
             <div className="flex items-center gap-4">
               <button
                 onClick={handleBack}
-                className="text-gray-600 hover:text-gray-900 font-medium inline-flex items-center gap-1 transition-colors"
+                className="text-secondary hover:text-primary font-medium inline-flex items-center gap-1 transition-colors"
               >
                 <span>⬅</span>
                 <span>返回</span>
               </button>
-              <h1 className="text-3xl font-bold text-gray-900">商品管理</h1>
+              <h1 className="section-title text-3xl font-bold">商品管理</h1>
             </div>
             <Link
               href="/admin/products/new"
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold inline-flex items-center gap-2"
+              className="px-6 py-2 bg-blue-600 text-on-dark rounded-lg hover:bg-blue-700 transition-colors font-semibold inline-flex items-center gap-2"
             >
               <span>+</span>
               <span>新增商品</span>
@@ -243,11 +243,11 @@ export default function AdminProductsPage() {
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="搜索商品名称..."
-                className="flex-1 px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="form-input flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
               <button
                 type="submit"
-                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+                className="px-6 py-2 bg-blue-600 text-on-dark rounded-lg hover:bg-blue-700 transition-colors font-semibold"
               >
                 搜索
               </button>
@@ -259,7 +259,7 @@ export default function AdminProductsPage() {
                     setSearchQuery('')
                     setCurrentPage(1)
                   }}
-                  className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                  className="px-6 py-2 bg-gray-200 text-primary rounded-lg hover:bg-gray-300 transition-colors"
                 >
                   清除
                 </button>
@@ -269,46 +269,47 @@ export default function AdminProductsPage() {
         </div>
 
         {/* 商品表格 */}
-        <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+        <div className="surface-elevated rounded-lg shadow-md border border-gray-200 overflow-hidden">
           {result.data.length === 0 ? (
-            <div className="p-8 text-center text-gray-600">
+            <div className="p-8 text-center text-secondary">
               <p>{searchQuery ? '未找到匹配的商品' : '暂无商品数据'}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
+                <thead className="surface-variant border-b border-gray-200">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       图片
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       名称
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       分类
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       当前价格
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       库存
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       状态
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
                       操作
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="surface-elevated divide-y divide-gray-200">
                   {result.data.map((product) => (
                     <tr key={product.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
-                        {product.image_url ? (
+                        {/* 优先使用 main_image_url，否则使用 image_url */}
+                        {(product.main_image_url || product.image_url) ? (
                           <img
-                            src={product.image_url}
+                            src={product.main_image_url || product.image_url}
                             alt={product.name}
                             className="w-16 h-16 object-cover rounded"
                             onError={(e) => {
@@ -317,42 +318,42 @@ export default function AdminProductsPage() {
                               target.style.display = 'none'
                               if (target.nextSibling) return
                               const placeholder = document.createElement('div')
-                              placeholder.className = 'w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs'
+                              placeholder.className = 'w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-muted text-xs'
                               placeholder.textContent = '无图'
                               target.parentNode?.appendChild(placeholder)
                             }}
                           />
                         ) : (
-                          <div className="w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs">
+                          <div className="w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-muted text-xs">
                             无图
                           </div>
                         )}
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                        <div className="text-sm font-medium text-primary">{product.name}</div>
                         {product.description && (
-                          <div className="text-xs text-gray-500 mt-1 line-clamp-2">
+                          <div className="text-xs text-secondary mt-1 line-clamp-2">
                             {product.description}
                           </div>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-600">
+                        <div className="text-sm text-secondary">
                           {getCategoryName(product)}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
+                        <div className="text-sm text-primary">
                           ${product.price_current?.toFixed(2) || '0.00'}
                         </div>
                         {product.price_original && product.price_original > (product.price_current || 0) && (
-                          <div className="text-xs text-gray-400 line-through">
+                          <div className="text-xs text-muted line-through">
                             ${product.price_original.toFixed(2)}
                           </div>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{product.stock ?? 0}</div>
+                        <div className="text-sm text-primary">{product.stock ?? 0}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {product.status === 'active' ? (
@@ -401,7 +402,7 @@ export default function AdminProductsPage() {
         {/* 分页控件 */}
         {result.totalPages > 1 && (
           <div className="mt-6 flex items-center justify-between">
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-secondary">
               显示第 {(currentPage - 1) * result.pageSize + 1} - {Math.min(currentPage * result.pageSize, result.total)} 条，
               共 {result.total} 条
             </div>
@@ -411,13 +412,13 @@ export default function AdminProductsPage() {
                 disabled={currentPage === 1}
                 className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                   currentPage === 1
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-gray-200 text-muted cursor-not-allowed'
+                    : 'bg-blue-600 text-on-dark hover:bg-blue-700'
                 }`}
               >
                 上一页
               </button>
-              <div className="px-4 py-2 text-sm text-gray-700">
+              <div className="px-4 py-2 text-sm text-primary">
                 第 {currentPage} / {result.totalPages} 页
               </div>
               <button
@@ -425,8 +426,8 @@ export default function AdminProductsPage() {
                 disabled={currentPage >= result.totalPages}
                 className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
                   currentPage >= result.totalPages
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-gray-200 text-muted cursor-not-allowed'
+                    : 'bg-blue-600 text-on-dark hover:bg-blue-700'
                 }`}
               >
                 下一页
@@ -437,7 +438,7 @@ export default function AdminProductsPage() {
 
         {/* 统计信息 */}
         {result.totalPages <= 1 && result.total > 0 && (
-          <div className="mt-4 text-sm text-gray-600">
+          <div className="mt-4 text-sm text-secondary">
             共 {result.total} 个商品
           </div>
         )}

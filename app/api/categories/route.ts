@@ -11,9 +11,10 @@ import { supabaseServer } from '@/lib/supabaseServer'
 export async function GET() {
   try {
     // 从 Supabase 查询 categories 表，按名称排序
+    // 包含 image_url 和 icon_url 字段
     const { data, error } = await supabaseServer
       .from('categories')
-      .select('*')
+      .select('id, name, slug, image_url, icon_url, created_at, updated_at')
       .order('name', { ascending: true })
 
     // 如果查询出错，返回错误信息
@@ -31,9 +32,16 @@ export async function GET() {
       )
     }
 
+    // 处理数据：如果 image_url 为空，设置为 null（前端会使用默认占位图）
+    const processedData = (data || []).map((category: any) => ({
+      ...category,
+      image_url: category.image_url && category.image_url.trim() !== '' ? category.image_url : null,
+      icon_url: category.icon_url && category.icon_url.trim() !== '' ? category.icon_url : null,
+    }))
+
     // 返回成功响应，统一格式：{ data, error }
     return NextResponse.json({
-      data: data || [],
+      data: processedData,
       error: null
     })
   } catch (error: unknown) {

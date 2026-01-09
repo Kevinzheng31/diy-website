@@ -14,8 +14,10 @@ export interface SupabaseProduct {
   category_id: string  // categories 表的外键（NOT NULL）
   category?: string | null  // 从 API 返回时，值为 categories.name（用于前端显示）
   category_slug?: string | null  // 从 categories 表 JOIN 获取的 slug（API 返回时）
-  image?: string | null
-  image_url?: string | null  // 数据库字段名
+  image?: string | null  // 兼容 mock 数据
+  image_url?: string | null  // 数据库字段名（兼容旧字段）
+  main_image_url?: string | null  // 商品主图 URL（新字段）
+  gallery?: string[] | null  // 商品图片画廊（JSONB 数组）
   original_price?: number | null
   price_original?: number | null  // 数据库字段名
   current_price?: number | null
@@ -80,8 +82,8 @@ export interface NormalizedProduct {
  * @returns 规范化后的产品数据
  */
 export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct {
-  // 处理主图：优先使用 image_url，其次使用 image
-  const mainImage = dbProduct.image_url || dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image'
+  // 处理主图：优先使用 main_image_url，其次使用 image_url，最后使用 image
+  const mainImage = dbProduct.main_image_url || dbProduct.image_url || dbProduct.image || 'https://via.placeholder.com/400x400?text=No+Image'
   
   // 处理分类：优先使用 categories[0].name，然后 fallback 到 category，最后 '未分类'
   let categoryName = '未分类'
@@ -101,12 +103,22 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     }
   }
   
-  // 生成多图数组：数据库只有单图，将其作为第一张，再添加一些占位图
-  const images: string[] = [mainImage]
-  // 如果没有多图，至少添加 2-3 张相同的图片作为占位
-  if (dbProduct.image) {
-    images.push(dbProduct.image) // 第二张使用相同的图片
-    images.push(dbProduct.image) // 第三张使用相同的图片
+  // 生成多图数组：优先使用 gallery，否则使用主图
+  let images: string[] = []
+  if (dbProduct.gallery && Array.isArray(dbProduct.gallery) && dbProduct.gallery.length > 0) {
+    // 使用 gallery 数组
+    images = dbProduct.gallery
+    // 如果 gallery 中没有主图，将主图添加到第一张
+    if (!images.includes(mainImage)) {
+      images = [mainImage, ...images]
+    }
+  } else {
+    // 如果没有 gallery，使用主图并添加占位图
+    images = [mainImage]
+    if (dbProduct.image) {
+      images.push(dbProduct.image) // 第二张使用相同的图片
+      images.push(dbProduct.image) // 第三张使用相同的图片
+    }
   }
   
   // badge 字段已从数据库中移除，不再处理

@@ -4,21 +4,89 @@ import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/store/authStore'
-import { useOrder, type Order, type OrderStatus } from '@/store/orderStore'
 import { getProductById } from '@/data/products'
 import { formatPriceUSD } from '@/utils/price'
+import { supabase } from '@/lib/supabaseClient'
+import { getStatusText, getStatusColor, type OrderStatus } from '@/utils/orderStatus'
+
+// API 返回的订单数据类型（数据库字段，snake_case）
+interface OrderItemFromAPI {
+  id: string
+  product_id: string
+  quantity: number
+  price_each: number
+  subtotal: number
+}
+
+interface OrderFromAPI {
+  id: string
+  user_id: string
+  status: string
+  total_amount: number
+  created_at: string
+  shipping_name: string
+  shipping_phone: string
+  shipping_address: string
+  items: OrderItemFromAPI[]
+}
+
+// 前端 UI 使用的订单数据类型（camelCase）
+interface UIOrderItem {
+  id: string
+  productId: number  // 转换为 number
+  quantity: number
+  price: number
+  subtotal: number
+}
+
+interface UIOrder {
+  id: string
+  userId: string
+  status: string
+  total: number
+  createdAt: string
+  shippingName: string
+  shippingPhone: string
+  shippingAddress: string
+  items: UIOrderItem[]
+}
 
 export default function OrderDetailPage() {
   const router = useRouter()
   const params = useParams()
   const orderId = params.orderId as string
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
-  const { getOrder, updateOrderStatus } = useOrder()
-  const [order, setOrder] = useState<Order | undefined>(undefined)
+  
+  const [order, setOrder] = useState<UIOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [refreshKey, setRefreshKey] = useState(0) // 用于强制刷新
+  const [error, setError] = useState<string | null>(null)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
+  // 字段转换函数：将 API 返回的数据转换为前端 UI 使用的格式
+  const transformOrderData = (apiOrder: OrderFromAPI): UIOrder => {
+    return {
+      id: apiOrder.id,
+      userId: apiOrder.user_id,
+      status: apiOrder.status,
+      total: apiOrder.total_amount,  // total_amount → total
+      createdAt: apiOrder.created_at,  // created_at → createdAt
+      shippingName: apiOrder.shipping_name,
+      shippingPhone: apiOrder.shipping_phone,
+      shippingAddress: apiOrder.shipping_address,
+      items: apiOrder.items.map(item => ({
+        id: item.id,
+        productId: parseInt(item.product_id, 10) || 0,  // product_id (string) → productId (number)
+        quantity: item.quantity,
+        price: item.price_each,
+        subtotal: item.subtotal
+      }))
+    }
+  }
+
+  // 从 API 获取订单详情
   useEffect(() => {
+    // 等待认证状态初始化完成
     if (!isAuthHydrated) return
 
     // 如果未登录，跳转到登录页面
@@ -27,65 +95,184 @@ export default function OrderDetailPage() {
       return
     }
 
-    // 查找订单
-    const foundOrder = getOrder(orderId)
-
-    // 如果找不到订单或订单不属于当前用户，显示404
-    if (!foundOrder || foundOrder.userId !== currentUser.id) {
+    // 如果没有 orderId，不执行请求
+    if (!orderId) {
       setIsLoading(false)
+      setError('订单ID无效')
       return
     }
 
-    setOrder(foundOrder)
-    setIsLoading(false)
-  }, [orderId, currentUser, isAuthHydrated, getOrder, router, refreshKey])
+    // 获取订单详情
+    async function fetchOrderDetail() {
+      try {
+        setIsLoading(true)
+        setError(null)
 
-  // 处理取消订单
-  const handleCancelOrder = () => {
-    if (!order || order.status !== 'pending') return
+        // 1. 获取当前 session 的 access_token
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession()
 
-    if (confirm('确定要取消这个订单吗？')) {
-      updateOrderStatus(orderId, 'cancelled')
-      // 刷新订单数据
-      setTimeout(() => {
-        const updatedOrder = getOrder(orderId)
-        if (updatedOrder) {
-          setOrder(updatedOrder)
-          setRefreshKey((prev) => prev + 1)
+        if (sessionError || !session?.access_token) {
+          console.error('[Order Detail] 获取 session 失败:', sessionError)
+          setError('请重新登录')
+          setIsLoading(false)
+          return
         }
-      }, 100)
-    }
-  }
 
-  // 处理确认收货
-  const handleConfirmReceipt = () => {
-    if (!order || order.status !== 'processing') return
+        // 2. 调用 API 获取订单详情
+        const response = await fetch(`/api/orders/${orderId}`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`
+          }
+        })
 
-    if (confirm('确认已收到商品吗？')) {
-      updateOrderStatus(orderId, 'completed')
-      // 刷新订单数据
-      setTimeout(() => {
-        const updatedOrder = getOrder(orderId)
-        if (updatedOrder) {
-          setOrder(updatedOrder)
-          setRefreshKey((prev) => prev + 1)
+        // 3. 处理响应
+        const result = await response.json()
+
+        if (!response.ok || !result.success) {
+          // 404: 订单不存在或无权限
+          if (response.status === 404) {
+            setError('订单不存在或无权限访问')
+          } else if (response.status === 401) {
+            setError('登录已过期，请重新登录')
+            router.push('/login')
+          } else {
+            setError(result.message || '获取订单详情失败')
+          }
+          setIsLoading(false)
+          return
         }
-      }, 100)
-    }
-  }
 
-  // 模拟后台操作（开发模式）
-  const handleAdminStatusChange = (newStatus: OrderStatus) => {
-    if (!order) return
-    updateOrderStatus(orderId, newStatus)
-    // 刷新订单数据
-    setTimeout(() => {
-      const updatedOrder = getOrder(orderId)
-      if (updatedOrder) {
-        setOrder(updatedOrder)
-        setRefreshKey((prev) => prev + 1)
+        // 4. 转换数据格式并设置状态
+        const transformedOrder = transformOrderData(result.order)
+        setOrder(transformedOrder)
+        setIsLoading(false)
+      } catch (err) {
+        console.error('[Order Detail] 获取订单详情失败:', err)
+        setError('网络错误，请稍后重试')
+        setIsLoading(false)
       }
-    }, 100)
+    }
+
+    fetchOrderDetail()
+  }, [orderId, currentUser, isAuthHydrated, router])
+
+  // 刷新订单详情（在状态更新后调用）
+  const refreshOrderDetail = async () => {
+    if (!orderId || !currentUser) return
+
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+
+      if (sessionError || !session?.access_token) {
+        console.error('[Order Detail] 刷新订单详情失败: 无法获取 session')
+        return
+      }
+
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`
+        }
+      })
+
+      const result = await response.json()
+
+      if (response.ok && result.success) {
+        const transformedOrder = transformOrderData(result.order)
+        setOrder(transformedOrder)
+      }
+    } catch (err) {
+      console.error('[Order Detail] 刷新订单详情失败:', err)
+    }
+  }
+
+  // 更新订单状态
+  const handleUpdateStatus = async (newStatus: OrderStatus) => {
+    if (!order || isUpdatingStatus) return
+
+    // 根据操作类型显示确认对话框
+    let confirmMessage = ''
+    if (newStatus === 'cancelled') {
+      confirmMessage = '确定要取消这个订单吗？取消后将无法恢复。'
+    } else if (newStatus === 'completed') {
+      confirmMessage = '确认已收到商品吗？'
+    }
+
+    if (confirmMessage && !confirm(confirmMessage)) {
+      return
+    }
+
+    try {
+      setIsUpdatingStatus(true)
+      setStatusMessage(null)
+
+      // 1. 获取当前 session 的 access_token
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+
+      if (sessionError || !session?.access_token) {
+        setStatusMessage({
+          type: 'error',
+          text: '请重新登录'
+        })
+        setIsUpdatingStatus(false)
+        return
+      }
+
+      // 2. 调用 API 更新订单状态
+      const response = await fetch(`/api/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          newStatus
+        })
+      })
+
+      const result = await response.json()
+
+      if (response.ok && result.success) {
+        // 3. 成功：显示成功消息并刷新订单详情
+        setStatusMessage({
+          type: 'success',
+          text: result.message || '操作成功'
+        })
+
+        // 延迟刷新，让用户看到成功消息
+        setTimeout(() => {
+          refreshOrderDetail()
+          // 3 秒后清除消息
+          setTimeout(() => {
+            setStatusMessage(null)
+          }, 3000)
+        }, 500)
+      } else {
+        // 4. 失败：显示错误消息
+        setStatusMessage({
+          type: 'error',
+          text: result.message || '操作失败，请稍后重试'
+        })
+
+        // 5 秒后清除错误消息
+        setTimeout(() => {
+          setStatusMessage(null)
+        }, 5000)
+      }
+    } catch (err) {
+      console.error('[Order Detail] 更新订单状态失败:', err)
+      setStatusMessage({
+        type: 'error',
+        text: '网络错误，请稍后重试'
+      })
+
+      setTimeout(() => {
+        setStatusMessage(null)
+      }, 5000)
+    } finally {
+      setIsUpdatingStatus(false)
+    }
   }
 
   // 格式化日期
@@ -100,56 +287,12 @@ export default function OrderDetailPage() {
     })
   }
 
-  // 获取状态显示文本和颜色
-  const getStatusInfo = (status: OrderStatus) => {
-    switch (status) {
-      case 'pending':
-        return { text: '待支付', color: 'text-yellow-600 bg-yellow-50' }
-      case 'paid':
-        return { text: '已支付', color: 'text-blue-600 bg-blue-50' }
-      case 'processing':
-        return { text: '处理中', color: 'text-blue-600 bg-blue-50' }
-      case 'shipped':
-        return { text: '已发货', color: 'text-purple-600 bg-purple-50' }
-      case 'completed':
-        return { text: '已完成', color: 'text-green-600 bg-green-50' }
-      case 'cancelled':
-        return { text: '已取消', color: 'text-gray-600 bg-gray-50' }
-      default:
-        return { text: '未知', color: 'text-gray-600 bg-gray-50' }
+  // 获取状态显示信息（使用工具函数）
+  const getStatusInfo = (status: string) => {
+    return {
+      text: getStatusText(status as OrderStatus),
+      color: getStatusColor(status as OrderStatus)
     }
-  }
-
-  // 获取状态中文名称
-  const getStatusText = (status: OrderStatus) => {
-    switch (status) {
-      case 'pending':
-        return '待支付'
-      case 'paid':
-        return '已支付'
-      case 'processing':
-        return '处理中'
-      case 'shipped':
-        return '已发货'
-      case 'completed':
-        return '已完成'
-      case 'cancelled':
-        return '已取消'
-      default:
-        return '未知'
-    }
-  }
-
-  // 格式化时间线时间
-  const formatTimelineTime = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
   }
 
   // 加载中状态
@@ -166,8 +309,8 @@ export default function OrderDetailPage() {
     return null
   }
 
-  // 订单不存在或不属于当前用户
-  if (!order) {
+  // 错误状态或订单不存在
+  if (error || !order) {
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
@@ -187,7 +330,7 @@ export default function OrderDetailPage() {
                 />
               </svg>
               <h1 className="text-2xl font-bold text-gray-900 mb-2">订单不存在</h1>
-              <p className="text-gray-600 mb-6">抱歉，找不到该订单信息</p>
+              <p className="text-gray-600 mb-6">{error || '抱歉，找不到该订单信息'}</p>
               <Link
                 href="/orders"
                 className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
@@ -201,14 +344,17 @@ export default function OrderDetailPage() {
     )
   }
 
-  // 使用订单中保存的金额明细（如果有），否则计算
-  const itemsTotal = order.amounts?.itemsTotal ?? order.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+  // 计算商品总价（从 items 计算，因为数据库可能没有保存明细金额）
+  const itemsTotal = order.items.reduce(
+    (sum, item) => sum + item.subtotal,
     0
   )
-  const taxAmount = order.amounts?.taxAmount ?? 0
-  const shippingFee = order.amounts?.shippingFee ?? 0
-  const grandTotal = order.amounts?.grandTotal ?? order.total
+
+  // 注意：数据库中没有保存税费和运费，这里暂时使用 0
+  // 如果未来需要保存这些信息，需要在 orders 表中添加字段
+  const taxAmount = 0
+  const shippingFee = 0
+  const grandTotal = order.total
 
   const statusInfo = getStatusInfo(order.status)
 
@@ -251,87 +397,21 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* 3️⃣ 订单进度（时间线） */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">订单进度</h2>
-            <div className="space-y-4">
-              {order.timeline && order.timeline.length > 0 ? (
-                // 按时间排序（从早到晚）
-                [...order.timeline]
-                  .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
-                  .map((entry, index) => {
-                    const isCurrent = entry.status === order.status
-                    const statusInfo = getStatusInfo(entry.status)
-                    return (
-                      <div key={index} className="relative">
-                        {/* 时间线节点 */}
-                        <div
-                          className={`flex items-start gap-4 p-4 rounded-lg border-2 ${
-                            isCurrent
-                              ? 'border-blue-500 bg-blue-50'
-                              : 'border-gray-200 bg-gray-50'
-                          }`}
-                        >
-                          {/* 状态点 */}
-                          <div
-                            className={`w-3 h-3 rounded-full mt-2 flex-shrink-0 ${
-                              isCurrent ? 'bg-blue-500' : 'bg-gray-400'
-                            }`}
-                          />
-                          {/* 内容 */}
-                          <div className="flex-1">
-                            <h3
-                              className={`font-semibold mb-1 ${
-                                isCurrent ? 'text-blue-600' : 'text-gray-700'
-                              }`}
-                            >
-                              {getStatusText(entry.status)}
-                            </h3>
-                            <p className="text-sm text-gray-600">
-                              {formatTimelineTime(entry.time)}
-                            </p>
-                          </div>
-                          {/* 当前状态标签 */}
-                          {isCurrent && (
-                            <span className={`px-2 py-1 rounded text-xs font-semibold ${statusInfo.color}`}>
-                              当前状态
-                            </span>
-                          )}
-                        </div>
-                        {/* 连接线（最后一个不显示） */}
-                        {index < order.timeline.length - 1 && (
-                          <div className="absolute left-6 top-12 w-0.5 h-4 bg-gray-300" />
-                        )}
-                      </div>
-                    )
-                  })
-              ) : (
-                <p className="text-gray-500 text-center py-4">暂无进度信息</p>
-              )}
-            </div>
-          </div>
-
           {/* 2️⃣ 收货信息 */}
           <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">收货信息</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">收货人姓名</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingInfo.name}</p>
+                <p className="text-base font-medium text-gray-900">{order.shippingName}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600 mb-1">联系电话</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingInfo.phone}</p>
+                <p className="text-base font-medium text-gray-900">{order.shippingPhone}</p>
               </div>
               <div className="md:col-span-2">
                 <p className="text-sm text-gray-600 mb-1">收货地址</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingInfo.address}</p>
-              </div>
-              <div className="md:col-span-2">
-                <p className="text-sm text-gray-600 mb-1">备注</p>
-                <p className="text-base text-gray-900">
-                  {order.shippingInfo.note || '无'}
-                </p>
+                <p className="text-base font-medium text-gray-900">{order.shippingAddress}</p>
               </div>
             </div>
           </div>
@@ -341,10 +421,9 @@ export default function OrderDetailPage() {
             <h2 className="text-xl font-semibold text-gray-900 mb-4">商品列表</h2>
             <div className="space-y-4">
               {order.items.map((item) => {
+                // 尝试从本地数据获取商品信息
+                // 注意：如果商品不在本地数据中（比如是从数据库创建的），只显示 product_id
                 const product = getProductById(item.productId)
-                if (!product) return null
-
-                const itemSubtotal = item.price * item.quantity
 
                 return (
                   <div
@@ -352,23 +431,36 @@ export default function OrderDetailPage() {
                     className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow"
                   >
                     {/* 商品图片 */}
-                    <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                      <div
-                        className="w-full h-full bg-cover bg-center"
-                        style={{ backgroundImage: `url(${product.image})` }}
-                      />
-                    </div>
+                    {product && (
+                      <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                        <div
+                          className="w-full h-full bg-cover bg-center"
+                          style={{ backgroundImage: `url(${product.image})` }}
+                        />
+                      </div>
+                    )}
 
                     {/* 商品信息 */}
                     <div className="flex-1 min-w-0">
-                      <Link href={`/products/${product.id}`}>
-                        <h3 className="text-base font-semibold text-gray-900 hover:text-blue-600 transition-colors mb-1">
-                          {product.name}
-                        </h3>
-                      </Link>
-                      <p className="text-sm text-gray-600">
-                        {product.brand} / {product.category}
-                      </p>
+                      {product ? (
+                        <>
+                          <Link href={`/products/${product.id}`}>
+                            <h3 className="text-base font-semibold text-gray-900 hover:text-blue-600 transition-colors mb-1">
+                              {product.name}
+                            </h3>
+                          </Link>
+                          <p className="text-sm text-gray-600">
+                            {product.brand} / {product.category}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <h3 className="text-base font-semibold text-gray-900 mb-1">
+                            商品 ID: {item.productId}
+                          </h3>
+                          <p className="text-sm text-gray-600">商品信息加载中或已下架</p>
+                        </>
+                      )}
                     </div>
 
                     {/* 单价 */}
@@ -391,7 +483,7 @@ export default function OrderDetailPage() {
                     <div className="text-right min-w-[120px]">
                       <p className="text-sm text-gray-600 mb-1">小计</p>
                       <p className="text-lg font-bold text-red-600">
-                        {formatPriceUSD(itemSubtotal)}
+                        {formatPriceUSD(item.subtotal)}
                       </p>
                     </div>
                   </div>
@@ -431,6 +523,30 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
+          {/* 状态更新提示消息 */}
+          {statusMessage && (
+            <div
+              className={`mb-6 p-4 rounded-lg ${
+                statusMessage.type === 'success'
+                  ? 'bg-green-50 text-green-800 border border-green-200'
+                  : 'bg-red-50 text-red-800 border border-red-200'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {statusMessage.type === 'success' ? (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                )}
+                <p className="font-medium">{statusMessage.text}</p>
+              </div>
+            </div>
+          )}
+
           {/* 5️⃣ 操作按钮 */}
           <div className="flex flex-col sm:flex-row gap-4 mb-6">
             <Link
@@ -439,6 +555,8 @@ export default function OrderDetailPage() {
             >
               返回订单列表
             </Link>
+
+            {/* 未支付状态：显示支付和取消按钮 */}
             {order.status === 'pending' && (
               <>
                 <Link
@@ -448,61 +566,28 @@ export default function OrderDetailPage() {
                   去支付
                 </Link>
                 <button
-                  onClick={handleCancelOrder}
-                  className="flex-1 px-6 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+                  onClick={() => handleUpdateStatus('cancelled')}
+                  disabled={isUpdatingStatus}
+                  className="flex-1 px-6 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  取消订单
+                  {isUpdatingStatus ? '处理中...' : '取消订单'}
                 </button>
               </>
             )}
-            {order.status === 'processing' && (
+
+            {/* 已发货状态：显示确认收货按钮 */}
+            {order.status === 'shipped' && (
               <button
-                onClick={handleConfirmReceipt}
-                className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                onClick={() => handleUpdateStatus('completed')}
+                disabled={isUpdatingStatus}
+                className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
-                确认收货
+                {isUpdatingStatus ? '处理中...' : '确认收货'}
               </button>
             )}
           </div>
-
-          {/* 6️⃣ 模拟后台面板（仅开发模式） */}
-          {process.env.NODE_ENV === 'development' && (
-            <div className="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                <span>🔧</span>
-                <span>模拟后台（仅测试）</span>
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <button
-                  onClick={() => handleAdminStatusChange('processing')}
-                  disabled={order.status === 'processing' || order.status === 'cancelled' || order.status === 'completed'}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  订单改为 processing
-                </button>
-                <button
-                  onClick={() => handleAdminStatusChange('shipped')}
-                  disabled={order.status === 'shipped' || order.status === 'cancelled' || order.status === 'completed' || order.status === 'pending'}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  订单改为 shipped
-                </button>
-                <button
-                  onClick={() => handleAdminStatusChange('completed')}
-                  disabled={order.status === 'completed' || order.status === 'cancelled' || order.status === 'pending'}
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  订单改为 completed
-                </button>
-              </div>
-              <p className="text-sm text-gray-600 mt-3">
-                提示：此面板仅在开发模式下显示，用于测试订单状态流转
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>
   )
 }
-

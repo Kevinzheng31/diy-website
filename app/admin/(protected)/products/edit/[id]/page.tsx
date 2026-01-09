@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { getProductById, updateProduct, Product, UpdateProductData } from '@/lib/supabase/products'
 import { supabase } from '@/lib/supabaseClient'
+import ImageUpload from '@/components/admin/ImageUpload'
 
 interface FormData {
   name: string
@@ -15,6 +16,8 @@ interface FormData {
   price_current: string
   stock: string
   status: 'active' | 'hidden' | 'disabled'
+  main_image_url: string
+  gallery: string[]  // 图片画廊数组
 }
 
 interface Category {
@@ -30,6 +33,7 @@ interface FormErrors {
   price_current?: string
   stock?: string
   price_original?: string
+  image_url?: string  // 图片错误
 }
 
 export default function EditProductPage() {
@@ -54,6 +58,7 @@ export default function EditProductPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [categoriesLoading, setCategoriesLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)  // 图片上传状态
 
   // 加载分类列表
   useEffect(() => {
@@ -119,6 +124,9 @@ export default function EditProductPage() {
           price_current: productData.price_current?.toString() || '',
           stock: productData.stock?.toString() || '0',
           status: productData.status || 'active',
+          // 图片字段：优先使用 main_image_url，否则使用 image_url（兼容旧数据）
+          main_image_url: productData.main_image_url || productData.image_url || '',
+          gallery: Array.isArray(productData.gallery) ? productData.gallery : [],
         })
       } catch (err: any) {
         console.error('加载商品失败:', err)
@@ -132,6 +140,8 @@ export default function EditProductPage() {
       loadProduct()
     }
   }, [id])
+
+  // 注意：图片上传功能已移至 ImageUpload 组件，这里保留兼容代码
 
   // 处理输入变化
   const handleChange = (
@@ -194,6 +204,12 @@ export default function EditProductPage() {
       }
     }
 
+    // 验证 image_url（必填）- 使用 main_image_url 作为 image_url
+    if (!formData.main_image_url.trim()) {
+      newErrors.image_url = '请上传商品图片'
+      console.warn('验证失败: 请上传商品图片')
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -222,10 +238,16 @@ export default function EditProductPage() {
       // 处理 category_id：空字符串转换为 null，否则使用 trim 后的值
       const categoryId = formData.category_id.trim() || null
       
-      const updateData: UpdateProductData = {
+      // 使用 API 更新（支持图片字段）
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) {
+        throw new Error('请先登录')
+      }
+
+      const updateData = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
-        category_id: categoryId, // 保存 category_id (UUID) 或 null
+        category_id: categoryId,
         brand: formData.brand.trim() || null,
         price_original: formData.price_original.trim()
           ? parseFloat(formData.price_original)
@@ -233,12 +255,31 @@ export default function EditProductPage() {
         price_current: parseFloat(formData.price_current),
         stock: parseInt(formData.stock),
         status: formData.status,
+        // 同时更新 image_url（兼容旧字段）和 main_image_url（新字段）
+        image_url: formData.main_image_url.trim() || null,
+        main_image_url: formData.main_image_url.trim() || null,
+        gallery: formData.gallery.filter(url => url.trim() !== ''),
       }
       
       console.log('提交更新数据，category_id:', categoryId)
 
-      // 调用 Supabase 更新
-      const updatedProduct = await updateProduct(id, updateData)
+      // 调用 API 更新
+      const response = await fetch(`/api/admin/products/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(updateData),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || '更新失败')
+      }
+
+      const updatedProduct = result.data
 
       console.log('商品更新成功:', updatedProduct)
       
@@ -344,6 +385,20 @@ export default function EditProductPage() {
                 rows={4}
                 className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="请输入商品描述（可选）"
+              />
+            </div>
+
+            {/* 商品图片 */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                商品图片 <span className="text-red-500">*</span>
+              </label>
+              <ImageUpload
+                value={formData.main_image_url}
+                onChange={(url) => setFormData(prev => ({ ...prev, main_image_url: url }))}
+                bucket="product-images"
+                error={errors.image_url}
+                required
               />
             </div>
 

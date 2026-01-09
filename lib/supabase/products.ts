@@ -15,7 +15,9 @@ export interface Product {
   price_current?: number | null
   stock: number
   status: 'active' | 'hidden' | 'disabled'
-  image_url?: string | null
+  image_url?: string | null  // 兼容旧字段
+  main_image_url?: string | null  // 商品主图 URL
+  gallery?: string[] | null  // 商品图片画廊（JSONB 数组）
   specs?: Record<string, any> | null
   created_at?: string
   updated_at?: string
@@ -324,7 +326,9 @@ export interface UpdateProductData {
   price_current?: number | null
   stock?: number
   status?: 'active' | 'hidden' | 'disabled'
-  image_url?: string | null
+  image_url?: string | null  // 兼容旧字段
+  main_image_url?: string | null
+  gallery?: string[] | null
   specs?: Record<string, any> | null
 }
 

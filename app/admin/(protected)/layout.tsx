@@ -187,10 +187,10 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
   // 如果正在检查权限，显示加载状态
   if (isChecking) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen surface-variant flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">检查权限中...</p>
+          <p className="text-secondary">检查权限中...</p>
         </div>
       </div>
     )
@@ -200,10 +200,10 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
   // 注意：实际重定向已在 checkAdminPermission 中执行，这里只是防止闪烁
   if (!hasPermission) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen surface-variant flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">正在跳转...</p>
+          <p className="text-secondary">正在跳转...</p>
         </div>
       </div>
     )

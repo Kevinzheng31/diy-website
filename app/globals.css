@@ -2,10 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================
+   UI 设计规范 - 语义化颜色系统
+   ============================================ */
+
 :root {
+  /* 基础颜色变量 */
   --foreground-rgb: 0, 0, 0;
   --background-start-rgb: 214, 219, 220;
   --background-end-rgb: 255, 255, 255;
+  
+  /* 语义化文字颜色 - 确保对比度 ≥ 4.5:1 */
+  --text-primary: #111827;        /* 主要文字，对比度 16.6:1 */
+  --text-secondary: #374151;       /* 次要文字，对比度 7.1:1 */
+  --text-muted: #6B7280;          /* 弱化文字，对比度 4.5:1 */
+  --text-disabled: #9CA3AF;       /* 禁用文字，对比度 3.1:1 */
+  
+  /* 特殊背景上的文字颜色 */
+  --text-on-surface: #111827;     /* 在表面背景上的文字 */
+  --text-on-dark: #FFFFFF;         /* 在深色背景上的文字，对比度 21:1 */
+  --text-on-image: #FFFFFF;        /* 在图片上的文字（配合遮罩使用） */
+  
+  /* 表面/背景颜色 */
+  --surface-base: #FFFFFF;          /* 基础表面（白色） */
+  --surface-variant: #F9FAFB;      /* 变体表面（浅灰） */
+  --surface-elevated: #FFFFFF;     /* 提升表面（卡片） */
+  --surface-overlay: rgba(0, 0, 0, 0.5); /* 遮罩层 */
+  
+  /* 遮罩颜色 - 用于图片文字 */
+  --overlay-dark: rgba(0, 0, 0, 0.55);   /* 深色遮罩（55% 黑色） */
+  --overlay-darker: rgba(0, 0, 0, 0.7);   /* 更深遮罩 */
+  --overlay-light: rgba(0, 0, 0, 0.3);    /* 浅色遮罩 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -13,6 +40,15 @@
     --foreground-rgb: 255, 255, 255;
     --background-start-rgb: 0, 0, 0;
     --background-end-rgb: 0, 0, 0;
+    
+    /* 暗色模式下的文字颜色调整 */
+    --text-primary: #F9FAFB;
+    --text-secondary: #E5E7EB;
+    --text-muted: #D1D5DB;
+    --text-on-surface: #F9FAFB;
+    --surface-base: #111827;
+    --surface-variant: #1F2937;
+    --surface-elevated: #374151;
   }
 }
 
@@ -347,5 +383,219 @@ input[type="range"]::-moz-range-thumb:hover {
     margin-left: auto;
     margin-right: auto;
   }
+}
+
+/* ============================================
+   语义化文字颜色工具类
+   ============================================ */
+
+/* 主要文字颜色 */
+.text-primary {
+  color: var(--text-primary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-disabled {
+  color: var(--text-disabled);
+}
+
+/* 特殊背景上的文字颜色 */
+.text-on-surface {
+  color: var(--text-on-surface);
+}
+
+.text-on-dark {
+  color: var(--text-on-dark);
+}
+
+.text-on-image {
+  color: var(--text-on-image);
+}
+
+/* ============================================
+   表面/背景颜色工具类
+   ============================================ */
+
+.surface-base {
+  background-color: var(--surface-base);
+}
+
+.surface-variant {
+  background-color: var(--surface-variant);
+}
+
+.surface-elevated {
+  background-color: var(--surface-elevated);
+}
+
+/* ============================================
+   图片文字遮罩工具类
+   ============================================ */
+
+/* 强制图片文字加渐变遮罩 - 从底部 55% 黑色渐变到透明 */
+.image-overlay {
+  position: relative;
+}
+
+.image-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.image-overlay-dark::before {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.7) 55%, transparent 100%);
+}
+
+/* 图片上的文字内容需要放在遮罩上方 */
+.image-overlay-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================
+   自动适配文字颜色工具类
+   ============================================ */
+
+/* 卡片内容 - 自动使用主要文字颜色 */
+.card-content {
+  @apply text-primary;
+}
+
+.card-content h1,
+.card-content h2,
+.card-content h3,
+.card-content h4,
+.card-content h5,
+.card-content h6 {
+  @apply text-primary;
+}
+
+.card-content p {
+  @apply text-secondary;
+}
+
+.card-content small {
+  @apply text-muted;
+}
+
+/* Banner 区块 - 深色背景，使用白色文字 */
+.banner-content {
+  @apply text-on-dark;
+}
+
+.banner-content h1,
+.banner-content h2,
+.banner-content h3 {
+  @apply text-on-dark;
+}
+
+.banner-content p {
+  @apply text-on-dark;
+  opacity: 0.95;
+}
+
+/* 弹窗模态框 - 根据背景自动选择文字颜色 */
+.modal-content {
+  @apply text-on-surface;
+  background-color: var(--surface-elevated);
+}
+
+.modal-content h1,
+.modal-content h2,
+.modal-content h3 {
+  @apply text-primary;
+}
+
+.modal-content p {
+  @apply text-secondary;
+}
+
+/* 表单输入框 - 确保文字清晰可见 */
+.form-input {
+  @apply text-primary;
+  background-color: var(--surface-base);
+  border-color: #D1D5DB;
+}
+
+.form-input::placeholder {
+  @apply text-muted;
+  opacity: 0.8;
+}
+
+.form-input:focus {
+  @apply text-primary;
+  border-color: #2563EB;
+  outline: none;
+  ring: 2px;
+  ring-color: #2563EB;
+}
+
+/* 首页模块标题 - 使用主要文字颜色 */
+.section-title {
+  @apply text-primary;
+  font-weight: 700;
+}
+
+.section-subtitle {
+  @apply text-secondary;
+}
+
+/* ============================================
+   对比度检查工具类
+   确保所有文字颜色符合 WCAG 4.5:1 标准
+   ============================================ */
+
+/* 在白色背景上的文字 */
+.text-on-white {
+  color: var(--text-primary);
+}
+
+/* 在浅灰背景上的文字 */
+.text-on-gray {
+  color: var(--text-primary);
+}
+
+/* 在深色背景上的文字 */
+.text-on-dark-bg {
+  color: var(--text-on-dark);
+}
+
+/* 在图片上的文字（必须配合遮罩使用） */
+.text-on-image-bg {
+  color: var(--text-on-image);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================
+   输入框 placeholder 样式修复
+   ============================================ */
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.8;
+}
+
+/* 确保正常输入文字颜色不受影响 */
+input,
+textarea {
+  color: var(--text-primary);
+}
+
+/* 输入框聚焦时的文字颜色 */
+input:focus,
+textarea:focus {
+  color: var(--text-primary);
 }
 
