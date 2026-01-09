@@ -7,7 +7,8 @@ import { createProduct, CreateProductData } from '@/lib/supabase/products'
 import { supabase } from '@/lib/supabaseClient'
 import ImageUpload from '@/components/admin/ImageUpload'
 
-interface FormData {
+// 表单状态类型（避免与浏览器原生 FormData 冲突）
+type ProductFormState = {
   name: string
   description: string
   category_id: string  // 改为 category_id (UUID)
@@ -36,7 +37,7 @@ interface Category {
 
 export default function NewProductPage() {
   const router = useRouter()
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<ProductFormState>({
     name: '',
     description: '',
     category_id: '',  // 改为 category_id

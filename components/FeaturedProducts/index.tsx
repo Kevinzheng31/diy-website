@@ -34,7 +34,7 @@ export default function FeaturedProducts() {
 
           // 2. 去重：同一 product_id 只保留一个（双重保护，虽然 API 已去重）
           const productMap = new Map<string, typeof transformedDeals[0]>()
-          transformedDeals.forEach((deal) => {
+          transformedDeals.forEach((deal: typeof transformedDeals[0]) => {
             const existingDeal = productMap.get(deal.product_id)
             if (!existingDeal || deal.order_index < existingDeal.order_index) {
               productMap.set(deal.product_id, deal)
@@ -43,7 +43,7 @@ export default function FeaturedProducts() {
           transformedDeals = Array.from(productMap.values())
 
           // 3. 按 order_index 排序
-          transformedDeals.sort((a, b) => a.order_index - b.order_index)
+          transformedDeals.sort((a: typeof transformedDeals[0], b: typeof transformedDeals[0]) => a.order_index - b.order_index)
 
           // 4. 限制最多显示 4 个商品
           console.log('[FeaturedProducts] loaded daily deals:', transformedDeals.length)

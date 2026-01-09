@@ -7,7 +7,8 @@ import { getProductById, updateProduct, Product, UpdateProductData } from '@/lib
 import { supabase } from '@/lib/supabaseClient'
 import ImageUpload from '@/components/admin/ImageUpload'
 
-interface FormData {
+// 表单状态类型（避免与浏览器原生 FormData 冲突）
+type ProductFormState = {
   name: string
   description: string
   category_id: string  // 改为 category_id (UUID)
@@ -42,7 +43,7 @@ export default function EditProductPage() {
   const id = params.id as string
 
   const [product, setProduct] = useState<Product | null>(null)
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<ProductFormState>({
     name: '',
     description: '',
     category_id: '',  // 改为 category_id
@@ -51,6 +52,8 @@ export default function EditProductPage() {
     price_current: '',
     stock: '0',
     status: 'active',
+    main_image_url: '',
+    gallery: [],
   })
   const [errors, setErrors] = useState<FormErrors>({})
   const [isLoading, setIsLoading] = useState(true)

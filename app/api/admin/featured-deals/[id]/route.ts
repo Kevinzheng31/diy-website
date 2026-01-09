@@ -165,6 +165,3 @@ export async function DELETE(
   }
 }
 
-// 类型导入（需要在文件顶部）
-import type { CreateFeaturedDealInput } from '@/types/homeContent'
-

@@ -2,7 +2,7 @@
 // GET /api/home/new-arrivals
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import type { NewArrival } from '@/types/homeContent'
+import type { NewProduct } from '@/types/homeContent'
 
 export async function GET(request: NextRequest) {
   try {

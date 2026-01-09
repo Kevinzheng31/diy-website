@@ -309,7 +309,7 @@ export default function AdminProductsPage() {
                         {/* 优先使用 main_image_url，否则使用 image_url */}
                         {(product.main_image_url || product.image_url) ? (
                           <img
-                            src={product.main_image_url || product.image_url}
+                            src={(product.main_image_url || product.image_url) ?? ''}
                             alt={product.name}
                             className="w-16 h-16 object-cover rounded"
                             onError={(e) => {
