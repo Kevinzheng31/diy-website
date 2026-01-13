@@ -5,26 +5,15 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCart } from '@/store/cartStore'
+import { useCart, CartItem } from '@/store/cartStore'
 import { useOrder } from '@/store/orderStore'
 import { useAuth } from '@/store/authStore'
-import { getBuildById } from '@/data/recommendedBuilds'
-import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
-import { getCustomBuild } from '@/utils/customBuildStorage'
-import { loadProducts } from '@/utils/productLoader'
-import { NormalizedProduct } from '@/types/product'
 import { getOrderDraft } from '@/utils/orderDraftStorage'
 import { getPartTypeName } from '@/types/buildConfig'
 import { TAX_RATE, getTaxRatePercent } from '@/config/tax'
 import { formatPriceUSD } from '@/utils/price'
-import type { Part } from '@/data/parts'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
-
-// 类型保护函数：判断是否为 NormalizedProduct 类型（用于区分 Part）
-function isNormalizedProduct(p: Part | NormalizedProduct): p is NormalizedProduct {
-  return 'currentPrice' in p && ('name' in p || 'brand' in p)
-}
 
 interface FormData {
   name: string
@@ -49,49 +38,12 @@ function CheckoutContent() {
   const { items, isHydrated, clearCart } = useCart()
   const { createOrder, isHydrated: isOrderHydrated } = useOrder()
   const { currentUser, isHydrated: isAuthHydrated } = useAuth()
-  const [products, setProducts] = useState<Map<string, NormalizedProduct>>(new Map())
-  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
   const [formData, setFormData] = useState<FormData>({
     name: '',
     phone: '',
     address: '',
     note: ''
   })
-
-  // 加载产品数据（从数据库或 mock 数据）
-  useEffect(() => {
-    if (!isHydrated || items.length === 0 || isBuildMode) {
-      setIsLoadingProducts(false)
-      return
-    }
-
-    async function fetchProducts() {
-      try {
-        setIsLoadingProducts(true)
-        // 提取所有普通商品ID（排除整机配置）
-        const productIds = items
-          .filter(item => !isBuildCartId(item.id) && !isCustomBuildCartId(item.id))
-          .map(item => item.id)
-
-        if (productIds.length > 0) {
-          // 批量加载产品
-          const loadedProducts = await loadProducts(productIds)
-          // 使用字符串键，因为 ID 可能是字符串或数字
-          const productMap = new Map<string, NormalizedProduct>()
-          loadedProducts.forEach(p => {
-            productMap.set(String(p.id), p)
-          })
-          setProducts(productMap)
-        }
-      } catch (error) {
-        console.error('Failed to load products:', error)
-      } finally {
-        setIsLoadingProducts(false)
-      }
-    }
-
-    fetchProducts()
-  }, [items, isHydrated, isBuildMode])
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string>('')
@@ -128,15 +80,20 @@ function CheckoutContent() {
     }
   }
 
-  // 根据模式获取订单项
-  // build 模式：从 orderDraft 读取
-  // 普通模式：从购物车读取
-  const cartItemsWithProducts = isBuildMode
+  // 根据模式获取订单项（统一SKU抽象，完全使用CartItem的display快照）
+  // build 模式：从 orderDraft 读取（build模式暂不支持，保留原有逻辑）
+  // 普通模式：直接使用CartItem结构
+  const checkoutItems: Array<{
+    cartItem: CartItem
+    partType?: string
+  }> = isBuildMode
     ? (() => {
+        // build模式暂不支持统一SKU抽象，保持原有逻辑
         const orderDraft = getOrderDraft()
         if (!orderDraft) return []
         
-        // 将 orderDraft 转换为订单项格式，保留配件类型信息
+        // build模式下，需要从orderDraft构建CartItem结构
+        // 这里保持原有逻辑，但不依赖products查询
         const partsWithType = [
           { part: orderDraft.items.cpu, type: 'cpu' as const },
           { part: orderDraft.items.gpu, type: 'gpu' as const },
@@ -148,68 +105,50 @@ function CheckoutContent() {
         ].filter(item => item.part !== null)
         
         return partsWithType.map(item => ({
-          type: 'product' as const,
-          product: item.part!,
-          quantity: 1,
-          partType: item.type // 保留配件类型信息，用于显示
+          cartItem: {
+            sku_type: 'product' as const,
+            sku_id: item.part!.id,
+            quantity: 1,
+            price_each: item.part!.price,
+            display: {
+              name: item.part!.name,
+              image_url: item.part!.image,
+              specs: item.part!.specs,
+              source_label: undefined
+            }
+          },
+          partType: item.type
         }))
       })()
     : items
-      .map((item) => {
-        // 检查是否是推荐整机配置
-        if (isBuildCartId(item.id)) {
-          const buildId = cartIdToBuildId(item.id)
-          if (buildId) {
-            const build = getBuildById(buildId)
-            return build ? { type: 'build' as const, build, quantity: item.quantity } : null
-          }
-          return null
+      .filter((item): item is CartItem => {
+        // 验证CartItem结构完整性（必须包含display.name和price_each）
+        if (!item.display || !item.display.name || typeof item.display.name !== 'string' || item.display.name.trim() === '') {
+          console.error('[Checkout] Invalid display.name in cart item:', item)
+          return false
         }
-        // 检查是否是自定义装机配置（只处理数字 ID）
-        if (isCustomBuildCartId(item.id)) {
-          if (typeof item.id === 'number') {
-            const customBuild = getCustomBuild(item.id)
-            return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
-          }
-          return null
+        if (!item.price_each || item.price_each <= 0 || !Number.isFinite(item.price_each)) {
+          console.error('[Checkout] Invalid price_each in cart item:', item)
+          return false
         }
-        // 普通商品 - 从加载的产品Map中获取（使用字符串键）
-        const product = products.get(String(item.id))
-        return product ? { type: 'product' as const, product, quantity: item.quantity } : null
+        if (!item.quantity || item.quantity < 1 || !Number.isInteger(item.quantity)) {
+          console.error('[Checkout] Invalid quantity in cart item:', item)
+          return false
+        }
+        return true
       })
-      .filter((item): item is (
-        | { type: 'product'; product: NormalizedProduct; quantity: number }
-        | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number }
-        | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number }
-      ) => item !== null)
+      .map(cartItem => ({
+        cartItem
+      }))
 
-  // 计算商品总价（所有类型的商品）
+  // 计算商品总价（完全使用CartItem的price_each）
   const itemsTotal = isBuildMode
     ? (() => {
         const orderDraft = getOrderDraft()
         return orderDraft ? orderDraft.items.totalPrice : 0
       })()
-    : cartItemsWithProducts.reduce((total, item) => {
-        if (item.type === 'product' && item.product) {
-          // 使用类型保护函数进行类型缩小
-          if (isNormalizedProduct(item.product)) {
-            // TypeScript 现在知道 item.product 是 NormalizedProduct 类型
-            return total + item.product.currentPrice * item.quantity
-          } else {
-            // TypeScript 现在知道 item.product 是 Part 类型
-            return total + item.product.price * item.quantity
-          }
-        }
-        
-        if (item.type === 'build' && item.build) {
-          return total + item.build.totalPrice * item.quantity
-        }
-        
-        if (item.type === 'customBuild' && item.customBuild) {
-          return total + item.customBuild.price * item.quantity
-        }
-        
-        return total
+    : checkoutItems.reduce((total, { cartItem }) => {
+        return total + cartItem.price_each * cartItem.quantity
       }, 0)
     
 
@@ -295,29 +234,119 @@ function CheckoutContent() {
       // refresh_token 暂时保留，但不传给 API（API 当前不使用 refresh_token）
       const refreshToken = data.session.refresh_token
 
-      // 3. 准备订单项数据（只处理普通商品，API 只支持 product_id 为 string 的商品）
-      const apiItems = cartItemsWithProducts
-        .filter(item => item.type === 'product') // 只处理普通商品
-        .map(item => {
-          if (item.type === 'product') {
-            const price = isNormalizedProduct(item.product)
-              ? item.product.currentPrice
-              : item.product.price
-            return {
-              product_id: String(item.product.id), // API 要求 product_id 为 string
-              quantity: item.quantity,
-              price_each: price
+      // 3. 订单创建前一致性验证（交易级校验规则，不依赖表查询）
+      // 仅校验：sku_type, sku_id, quantity, price_each, display.name
+      // P0修复：添加库存检查（需要查询数据库验证商品可售状态）
+      const validationErrors: string[] = []
+      
+      // P0修复：检查商品库存和状态（只检查product和super_deal类型）
+      const productItems = items.filter(item => item.sku_type === 'product' || item.sku_type === 'super_deal')
+      if (productItems.length > 0) {
+        try {
+          // 批量查询商品库存和状态
+          const productIds = productItems.map(item => String(item.sku_id))
+          const { data: productsData, error: productsError } = await supabase
+            .from('products')
+            .select('id, status, stock')
+            .in('id', productIds)
+          
+          if (productsError) {
+            console.error('[Checkout] 查询商品库存失败:', productsError)
+            validationErrors.push('无法验证商品库存，请稍后重试')
+          } else if (productsData) {
+            // 创建商品ID到商品信息的映射
+            const productMap = new Map(productsData.map((p: any) => [String(p.id), p]))
+            
+            // 检查每个商品的库存和状态
+            for (const item of productItems) {
+              const productId = String(item.sku_id)
+              const product = productMap.get(productId)
+              
+              if (!product) {
+                validationErrors.push(`商品 ${item.display?.name || productId} 不存在或已下架`)
+                continue
+              }
+              
+              // P0修复：检查商品上架状态（status = 'on_shelf'）
+              if (product.status !== 'on_shelf') {
+                validationErrors.push(`商品 ${item.display?.name || productId} 已下架，无法购买`)
+                continue
+              }
+              
+              if (!product.stock || product.stock <= 0) {
+                validationErrors.push(`商品 ${item.display?.name || productId} 库存不足，无法购买`)
+                continue
+              }
+              
+              // 检查购买数量是否超过库存
+              if (item.quantity > product.stock) {
+                validationErrors.push(`商品 ${item.display?.name || productId} 库存不足（仅剩 ${product.stock} 件，需要 ${item.quantity} 件）`)
+                continue
+              }
             }
           }
-          return null
-        })
-        .filter((item): item is { product_id: string; quantity: number; price_each: number } => item !== null)
+        } catch (error) {
+          console.error('[Checkout] 库存检查异常:', error)
+          validationErrors.push('库存检查失败，请稍后重试')
+        }
+      }
+      
+      // 基础数据验证
+      for (const item of items) {
+        // 验证sku_type（必须合法）
+        if (!item.sku_type || typeof item.sku_type !== 'string' || item.sku_type.trim() === '') {
+          validationErrors.push(`SKU类型无效: ${item.sku_type}`)
+        }
+        // 验证sku_id（必须非空）
+        if (item.sku_id === null || item.sku_id === undefined || item.sku_id === '') {
+          validationErrors.push(`SKU ID无效或为空`)
+        }
+        // 验证price_each（必须 > 0）
+        if (!item.price_each || item.price_each <= 0 || !Number.isFinite(item.price_each)) {
+          validationErrors.push(`SKU ${item.sku_type}:${item.sku_id} 的价格无效: ${item.price_each}`)
+        }
+        // 验证数量（必须 >= 1）
+        if (!item.quantity || item.quantity < 1 || !Number.isInteger(item.quantity)) {
+          validationErrors.push(`SKU ${item.sku_type}:${item.sku_id} 的数量无效: ${item.quantity}`)
+        }
+        // 验证display.name（必须非空）
+        if (!item.display || !item.display.name || typeof item.display.name !== 'string' || item.display.name.trim() === '') {
+          validationErrors.push(`SKU ${item.sku_type}:${item.sku_id} 的display.name无效或为空`)
+        }
+      }
 
-      // 如果过滤后没有商品（说明只有 build 或 customBuild），提示用户
-      if (apiItems.length === 0 && cartItemsWithProducts.length > 0) {
+      if (validationErrors.length > 0) {
+        console.error('[Checkout] 交易级校验失败:', validationErrors)
         return {
           success: false,
-          error: '当前订单包含整机配置，暂不支持在线下单，请使用普通商品'
+          error: `商品数据不完整，请返回购物车重新加入。错误: ${validationErrors.join('; ')}`
+        }
+      }
+
+      // 4. 准备订单项数据（统一SKU抽象）
+      // 只处理product和super_deal类型（build和custom_build暂不支持）
+      // 使用display快照，不再查询产品价格和信息
+      const apiItems = items
+        .filter(item => item.sku_type === 'product' || item.sku_type === 'super_deal') // 只处理商品和超级特惠
+        .map(item => ({
+          product_id: String(item.sku_id), // API 要求 product_id 为 string（即使是super_deal也用sku_id）
+          quantity: item.quantity,
+          price_each: item.price_each,  // 使用价格快照
+          display_snapshot: item.display  // 添加display快照（必须存在且display.name非空）
+        }))
+        .filter((item): item is { product_id: string; quantity: number; price_each: number; display_snapshot: any } => 
+          item !== null && 
+          item.display_snapshot && 
+          item.display_snapshot.name && 
+          typeof item.display_snapshot.name === 'string' && 
+          item.display_snapshot.name.trim() !== ''
+        )
+
+      // 如果过滤后没有商品（说明只有 build 或 customBuild），提示用户
+      if (apiItems.length === 0 && items.length > 0) {
+        return {
+          success: false,
+          error: '当前订单包含整机配置，暂不支持在线下单，请使用普通商品或超级特惠商品'
         }
       }
 
@@ -532,72 +561,50 @@ function CheckoutContent() {
               <div className="bg-white border border-gray-200 rounded-lg p-6 sticky top-4">
                 <h2 className="text-xl font-semibold text-gray-900 mb-4">订单摘要</h2>
 
-                {/* 商品列表 */}
+                {/* 商品列表（完全使用CartItem的display快照） */}
                 <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
-                  {cartItemsWithProducts.map((item, index) => {
-                    if (item.type === 'product') {
-                      // build 模式下显示配件类型（仅在 build 模式下存在）
-                      const partType = isBuildMode && 'partType' in item ? (item as any).partType : null
-                      return (
-                        <div key={`product-${item.product.id}`} className="flex items-center gap-3 text-sm">
-                          <div className="w-16 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
+                  {checkoutItems.map(({ cartItem, partType }, index) => {
+                    // 使用price_each计算小计
+                    const subtotal = cartItem.price_each * cartItem.quantity
+                    const display = cartItem.display
+                    const key = `${cartItem.sku_type}-${cartItem.sku_id}-${index}`
+                    
+                    return (
+                      <div key={key} className="flex items-center gap-3 text-sm">
+                        <div className="w-16 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
+                          {display.image_url ? (
                             <div
                               className="w-full h-full bg-cover bg-center"
-                              style={{ backgroundImage: `url(${item.product.image})` }}
+                              style={{ backgroundImage: `url(${display.image_url})` }}
                             />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            {partType && (
-                              <p className="text-xs text-gray-500 mb-0.5">{getPartTypeName(partType)}</p>
-                            )}
-                            <p className="font-medium text-gray-900 truncate">{item.product.name}</p>
-                            <p className="text-gray-600">x{item.quantity}</p>
-                          </div>
-                          <p className="font-semibold text-gray-900">
-                            {formatPriceUSD(
-                              (isNormalizedProduct(item.product)
-                                ? item.product.currentPrice
-                                : item.product.price) * item.quantity
-                            )}
-                          </p>
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">无图</div>
+                          )}
                         </div>
-                      )
-                    } else if (item.type === 'build') {
-                      return (
-                        <div key={`build-${item.build.id}`} className="flex items-center gap-3 text-sm">
-                          <div className="w-16 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                            <div
-                              className="w-full h-full bg-cover bg-center"
-                              style={{ backgroundImage: `url(${item.build.image})` }}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-gray-900 truncate">{item.build.name}</p>
-                            <p className="text-gray-600">x{item.quantity}</p>
-                          </div>
-                          <p className="font-semibold text-gray-900">
-                            {formatPriceUSD(item.build.totalPrice * item.quantity)}
+                        <div className="flex-1 min-w-0">
+                          {partType && (
+                            <p className="text-xs text-gray-500 mb-0.5">{getPartTypeName(partType)}</p>
+                          )}
+                          {display.source_label && (
+                            <p className="text-xs text-orange-600 mb-0.5 font-semibold">{display.source_label}</p>
+                          )}
+                          <p className="font-medium text-gray-900 truncate">
+                            {display.name || `商品 ID: ${cartItem.sku_id}`}
                           </p>
+                          {display.specs && typeof display.specs === 'object' && Object.keys(display.specs).length > 0 && (
+                            <p className="text-xs text-gray-500 truncate">
+                              {typeof display.specs.parts === 'string' 
+                                ? display.specs.parts 
+                                : Object.entries(display.specs).slice(0, 1).map(([key, value]) => `${value}`).join(', ')}
+                            </p>
+                          )}
+                          <p className="text-gray-600">x{cartItem.quantity}</p>
                         </div>
-                      )
-                    } else {
-                      return (
-                        <div key={`customBuild-${item.customBuild.id}`} className="flex items-center gap-3 text-sm">
-                          <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded overflow-hidden flex-shrink-0 flex items-center justify-center">
-                            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                            </svg>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-gray-900 truncate">{item.customBuild.name}</p>
-                            <p className="text-gray-600">x{item.quantity}</p>
-                          </div>
-                          <p className="font-semibold text-gray-900">
-                            {formatPriceUSD(item.customBuild.price * item.quantity)}
-                          </p>
-                        </div>
-                      )
-                    }
+                        <p className="font-semibold text-gray-900">
+                          {formatPriceUSD(subtotal)}
+                        </p>
+                      </div>
+                    )
                   })}
                 </div>
 

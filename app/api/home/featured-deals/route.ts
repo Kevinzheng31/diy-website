@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
           name,
           image_url,
           price_current,
-          price_original
+          price_original,
+          status,
+          stock
         )
       `)
       .order('order_index', { ascending: true })
@@ -48,11 +50,14 @@ export async function GET(request: NextRequest) {
     }
 
     // 手动过滤：确保只返回启用的且在时间范围内的特价
+    // P0修复：过滤掉下架商品（status != 'on_shelf'）
     const now = new Date()
     const activeDeals = (data || []).filter((deal: FeaturedDeal) => {
       if (!deal.is_active) return false
       if (deal.start_time && new Date(deal.start_time) > now) return false
       if (deal.end_time && new Date(deal.end_time) < now) return false
+      // P0修复：只返回上架商品（status = 'on_shelf'）
+      if (!deal.product || deal.product.status !== 'on_shelf') return false
       return true
     })
 

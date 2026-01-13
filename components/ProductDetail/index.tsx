@@ -34,6 +34,11 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             reviews={product.reviews}
             stock={product.stock}
             badge={product.badge}
+            skuType="product"
+            specs={product.specs}
+            imageUrl={product.images?.[0] || product.image}
+            status={product.status || 'on_shelf'}
+            derived_status={product.derived_status}
           />
         </div>
       </div>

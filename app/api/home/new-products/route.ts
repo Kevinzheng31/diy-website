@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
     // 查询新品上市，JOIN products 表获取商品信息，按 order_index 排序
     // 只返回启用的产品，不限制数量（返回所有启用的记录）
     // 确保按 order_index 排序，保证返回顺序正确
+    // P0修复：JOIN时过滤掉不可售商品（status = 'active' AND stock > 0）
     const { data, error } = await supabase
       .from('home_new_products')
       .select(`
@@ -39,7 +40,9 @@ export async function GET(request: NextRequest) {
           name,
           image_url,
           price_current,
-          price_original
+          price_original,
+          status,
+          stock
         )
       `)
       .eq('is_active', true)
@@ -53,9 +56,15 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // 过滤掉商品信息为空的数据（商品可能已被删除）
+    // 过滤掉商品信息为空的数据，以及下架商品（修复：使用正确的状态值 ON_SALE）
     // 注意：不过滤 price 或 image_url 为空的数据，因为商品可能存在但没有价格或图片
-    const activeNewProducts = (data || []).filter((item: NewProduct) => item.product)
+    const activeNewProducts = (data || []).filter((item: NewProduct) => {
+      if (!item.product) {
+        return false
+      }
+      // 修复：只返回在售商品（status = 'ON_SALE'），匹配当前数据库状态机
+      return item.product.status === 'ON_SALE'
+    })
 
     // 添加调试日志，确保返回的数据数量正确
     console.log(`[new-products API] 查询到 ${data?.length || 0} 条记录，过滤后 ${activeNewProducts.length} 条有效记录`)

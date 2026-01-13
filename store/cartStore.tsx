@@ -3,19 +3,46 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { normalizeCartItems } from '@/utils/cartNormalize'
 
-// 购物车项数据结构（最小必要信息）
+// 商品展示快照（用于购物车、结算、订单展示）
+export interface ItemDisplaySnapshot {
+  name: string  // 商品名称（必须）
+  image_url?: string  // 商品图片
+  specs?: any  // 规格信息
+  source_label?: string  // 来源标签（如"超级特惠"）
+}
+
+// 购物车项数据结构（统一SKU抽象）
 export interface CartItem {
-  id: string | number  // 产品ID（支持字符串 UUID 和数字）
-  quantity: number // 数量
+  // SKU标识（必须）
+  sku_type: 'product' | 'super_deal' | 'build' | 'custom_build'  // SKU类型
+  sku_id: string | number  // SKU ID（支持字符串 UUID 和数字）
+  
+  // 交易快照（必须）
+  quantity: number  // 数量（必须 >= 1）
+  price_each: number  // 单价快照（最终成交价，必须 > 0）
+  original_price?: number  // 原价（可选，展示用）
+  
+  // 展示快照（必须存在）
+  display: ItemDisplaySnapshot  // 展示信息快照（必须存在，且display.name必须非空）
+  
+  // 向后兼容字段（已废弃，但保留以兼容旧数据）
+  id?: string | number  // 向后兼容：旧版本的id字段
+  price?: number  // 向后兼容：旧版本的price字段
 }
 
 // 购物车状态接口
 interface CartState {
   items: CartItem[]
   isHydrated: boolean
-  addToCart: (id: string | number) => void
-  removeFromCart: (id: string | number) => void
-  updateQuantity: (id: string | number, quantity: number) => void
+  addToCart: (
+    skuType: 'product' | 'super_deal' | 'build' | 'custom_build',
+    skuId: string | number,
+    priceEach: number,
+    display: ItemDisplaySnapshot,
+    originalPrice?: number
+  ) => void
+  removeFromCart: (skuId: string | number) => void
+  updateQuantity: (skuId: string | number, quantity: number) => void
   clearCart: () => void
   getTotal: () => number
   getItemCount: () => number
@@ -89,45 +116,83 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, isHydrated])
 
-  // 添加商品到购物车
-  const addToCart = (id: string | number) => {
+  // 添加商品到购物车（统一SKU抽象）
+  const addToCart = (
+    skuType: 'product' | 'super_deal' | 'build' | 'custom_build',
+    skuId: string | number,
+    priceEach: number,
+    display: ItemDisplaySnapshot,
+    originalPrice?: number
+  ) => {
+    // 验证价格（必须 > 0）
+    if (!priceEach || priceEach <= 0 || !Number.isFinite(priceEach)) {
+      console.error('[Cart] Invalid price_each:', priceEach, 'for SKU:', skuId)
+      return
+    }
+    
+    // 验证展示信息（display.name必须非空）
+    if (!display || !display.name || typeof display.name !== 'string' || display.name.trim() === '') {
+      console.error('[Cart] Invalid display.name:', display, 'for SKU:', skuId)
+      return
+    }
+
     setItems((prevItems) => {
       // 先规范化现有数据
       const normalized = normalizeCartItems(prevItems)
       
       // 使用字符串比较，因为 ID 可能是字符串或数字
-      const existingItem = normalized.find((item) => String(item.id) === String(id))
+      // 根据sku_type和sku_id查找现有项
+      const existingItem = normalized.find((item) => 
+        item.sku_type === skuType && String(item.sku_id) === String(skuId)
+      )
       
       if (existingItem) {
-        // 如果已存在，数量 +1
+        // 如果已存在，数量 +1（保持原有价格快照和展示快照，不更新）
         const updated = normalized.map((item) =>
-          String(item.id) === String(id) ? { ...item, quantity: item.quantity + 1 } : item
+          item.sku_type === skuType && String(item.sku_id) === String(skuId)
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
         )
         // 再次规范化确保一致性
         return normalizeCartItems(updated)
       } else {
-        // 如果不存在，添加新项
-        const updated = [...normalized, { id, quantity: 1 }]
+        // 如果不存在，添加新项（使用传入的价格快照和展示快照）
+        const newItem: CartItem = {
+          sku_type: skuType,
+          sku_id: skuId,
+          quantity: 1,
+          price_each: priceEach,
+          display: {
+            name: display.name.trim(),
+            image_url: display.image_url,
+            specs: display.specs,
+            source_label: display.source_label
+          }
+        }
+        if (originalPrice !== undefined && originalPrice > 0) {
+          newItem.original_price = originalPrice
+        }
+        const updated = [...normalized, newItem]
         // 规范化新数据
         return normalizeCartItems(updated)
       }
     })
   }
 
-  // 从购物车删除商品
-  const removeFromCart = (id: string | number) => {
+  // 从购物车删除商品（使用sku_id）
+  const removeFromCart = (skuId: string | number) => {
     setItems((prevItems) => {
       // 规范化后删除，使用字符串比较
       const normalized = normalizeCartItems(prevItems)
-      return normalized.filter((item) => String(item.id) !== String(id))
+      return normalized.filter((item) => String(item.sku_id) !== String(skuId))
     })
   }
 
-  // 更新商品数量
-  const updateQuantity = (id: string | number, quantity: number) => {
+  // 更新商品数量（使用sku_id）
+  const updateQuantity = (skuId: string | number, quantity: number) => {
     if (quantity <= 0) {
       // 如果数量 <= 0，删除该商品
-      removeFromCart(id)
+      removeFromCart(skuId)
       return
     }
 
@@ -135,7 +200,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // 规范化后更新，使用字符串比较
       const normalized = normalizeCartItems(prevItems)
       const updated = normalized.map((item) =>
-        String(item.id) === String(id) ? { ...item, quantity } : item
+        String(item.sku_id) === String(skuId) ? { ...item, quantity } : item
       )
       // 再次规范化确保一致性
       return normalizeCartItems(updated)

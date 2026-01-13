@@ -15,7 +15,8 @@ type ProductFormState = {
   price_original: string
   price_current: string
   stock: string
-  status: 'active' | 'hidden'
+  status: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
+  scheduled_at: string  // 定时上架时间（仅当status=SCHEDULED时使用）
   image_url: string  // 商品图片 URL（必填）
 }
 
@@ -26,6 +27,7 @@ interface FormErrors {
   stock?: string
   price_original?: string
   image_url?: string  // 图片错误
+  status?: string  // 状态错误
 }
 
 interface Category {
@@ -44,7 +46,8 @@ export default function NewProductPage() {
     price_original: '',
     price_current: '',
     stock: '0',
-    status: 'active',
+    status: 'ON_SALE',  // 默认上架
+    scheduled_at: '',  // 定时上架时间
     image_url: '',  // 商品图片 URL
   })
   const [errors, setErrors] = useState<FormErrors>({})
@@ -189,7 +192,14 @@ export default function NewProductPage() {
       // 处理 category_id：空字符串转换为 null，否则使用 trim 后的值
       const categoryId = formData.category_id.trim() || null
       
-      const productData: CreateProductData = {
+      // 如果状态是SCHEDULED，必须提供scheduled_at
+      if (formData.status === 'SCHEDULED' && !formData.scheduled_at.trim()) {
+        setErrors({ ...errors, status: '定时上架必须填写上架时间' })
+        setIsLoading(false)
+        return
+      }
+
+      const productData: any = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
         category_id: categoryId, // 保存 category_id (UUID) 或 null
@@ -201,6 +211,11 @@ export default function NewProductPage() {
         status: formData.status,
         image_url: formData.image_url.trim() || null, // 商品图片 URL
         specs: null, // 暂时不处理规格
+      }
+      
+      // 只有SCHEDULED状态才设置scheduled_at
+      if (formData.status === 'SCHEDULED') {
+        productData.scheduled_at = new Date(formData.scheduled_at).toISOString()
       }
       
       console.log('提交商品数据，category_id:', categoryId)
@@ -411,14 +426,45 @@ export default function NewProductPage() {
               <select
                 name="status"
                 value={formData.status}
-                onChange={handleChange}
+                onChange={(e) => {
+                  const newStatus = e.target.value as 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'
+                  setFormData({ ...formData, status: newStatus })
+                  // 如果切换到非SCHEDULED状态，清空scheduled_at
+                  if (newStatus !== 'SCHEDULED') {
+                    setFormData(prev => ({ ...prev, scheduled_at: '' }))
+                  }
+                }}
                 className="form-input w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               >
-                <option value="active">上架</option>
-                <option value="hidden">隐藏</option>
+                <option value="ON_SALE">上架</option>
+                <option value="OFF_SALE">下架</option>
+                <option value="SOLD_OUT">售空</option>
+                <option value="SCHEDULED">定时上架</option>
               </select>
+              {errors.status && (
+                <p className="mt-1 text-sm text-red-600">{errors.status}</p>
+              )}
             </div>
+
+            {/* 定时上架时间（仅当status=SCHEDULED时显示） */}
+            {formData.status === 'SCHEDULED' && (
+              <div>
+                <label className="block text-sm font-medium text-primary mb-2">
+                  上架时间 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  name="scheduled_at"
+                  value={formData.scheduled_at}
+                  onChange={handleChange}
+                  className="form-input w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                  min={new Date().toISOString().slice(0, 16)}
+                />
+                <p className="mt-1 text-sm text-gray-500">选择商品自动上架的时间</p>
+              </div>
+            )}
 
             {/* 提交按钮 */}
             <div className="flex gap-4 pt-4">

@@ -5,12 +5,18 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-// 请求体类型定义
+// 请求体类型定义（统一SKU抽象）
 interface CreateOrderRequest {
   items: Array<{
-    product_id: string
+    product_id: string  // sku_id（对于super_deal也使用sku_id作为product_id）
     quantity: number
     price_each: number
+    display_snapshot: {  // 展示快照（必须提供）
+      name: string
+      image_url?: string
+      specs?: any
+      source_label?: string
+    }
   }>
   shipping_name: string
   shipping_phone: string
@@ -48,7 +54,12 @@ export async function POST(request: NextRequest) {
     if (!supabaseUrl || !supabaseAnonKey) {
       console.error('[ERROR] Missing Supabase URL or Anon Key environment variables')
       return NextResponse.json(
-        { success: false, message: 'Server misconfigured: missing Supabase credentials' },
+        { 
+          success: false, 
+          code: 'SERVER_ERROR',
+          message: 'Server misconfigured: missing Supabase credentials',
+          data: null,
+        },
         { status: 500 }
       )
     }
@@ -56,7 +67,12 @@ export async function POST(request: NextRequest) {
     if (!supabaseServiceRoleKey) {
       console.error('[ERROR] Missing SUPABASE_SERVICE_ROLE_KEY environment variable')
       return NextResponse.json(
-        { success: false, message: 'Server misconfigured: missing service role key' },
+        { 
+          success: false, 
+          code: 'SERVER_ERROR',
+          message: 'Server misconfigured: missing service role key',
+          data: null,
+        },
         { status: 500 }
       )
     }
@@ -74,7 +90,12 @@ export async function POST(request: NextRequest) {
 
     if (!token) {
       return NextResponse.json(
-        { success: false, message: '缺少认证 token' },
+        { 
+          success: false, 
+          code: 'UNAUTHORIZED',
+          message: '缺少认证 token',
+          data: null,
+        },
         { status: 401 }
       )
     }
@@ -107,7 +128,12 @@ export async function POST(request: NextRequest) {
     if (userError || !user) {
       console.error('[ERROR] User authentication failed:', userError?.message || 'No user returned')
       return NextResponse.json(
-        { success: false, message: 'Unauthorized' },
+        { 
+          success: false, 
+          code: 'UNAUTHORIZED',
+          message: 'Unauthorized',
+          data: null,
+        },
         { status: 401 }
       )
     }
@@ -137,7 +163,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
+          code: 'INVALID_INPUT',
           message: '请求体格式错误',
+          data: null,
         },
         { status: 400 }
       )
@@ -148,32 +176,60 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
+          code: 'INVALID_INPUT',
           message: '购物车为空，无法创建订单',
+          data: null,
         },
         { status: 400 }
       )
     }
 
-    // 验证每个商品项
-    for (const item of body.items) {
-      if (!item.product_id || typeof item.quantity !== 'number' || item.quantity <= 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: '商品数据格式错误',
-          },
-          { status: 400 }
-        )
+    // 交易级校验：仅校验基础字段格式，不依赖表查询
+    // 所有校验失败统一收集错误，最后一次性返回
+    const itemValidationErrors: string[] = []
+    for (let i = 0; i < body.items.length; i++) {
+      const item = body.items[i]
+      
+      // 验证 product_id (sku_id) - 必须非空（可以是字符串、数字或UUID）
+      if (item.product_id === null || item.product_id === undefined || item.product_id === '') {
+        itemValidationErrors.push(`第${i + 1}项商品ID无效`)
+        continue
       }
-      if (typeof item.price_each !== 'number' || item.price_each < 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: '商品价格格式错误',
-          },
-          { status: 400 }
-        )
+      // 验证 quantity（必须 >= 1 的整数）
+      if (typeof item.quantity !== 'number' || !Number.isInteger(item.quantity) || item.quantity < 1) {
+        itemValidationErrors.push(`第${i + 1}项商品数量无效`)
+        continue
       }
+      // 验证 price_each（必须 > 0 的有效数字）
+      if (typeof item.price_each !== 'number' || !Number.isFinite(item.price_each) || item.price_each <= 0) {
+        itemValidationErrors.push(`第${i + 1}项商品价格无效`)
+        continue
+      }
+      // 验证 display_snapshot（必须存在且有name）
+      if (!item.display_snapshot || typeof item.display_snapshot !== 'object' || !item.display_snapshot.name || typeof item.display_snapshot.name !== 'string' || item.display_snapshot.name.trim() === '') {
+        itemValidationErrors.push(`第${i + 1}项商品名称无效`)
+        continue
+      }
+    }
+
+    // 如果有验证错误，统一返回（不暴露详细错误信息）
+    if (itemValidationErrors.length > 0) {
+      console.error('[POST /api/orders] 订单项验证失败:', itemValidationErrors.length, 'errors, Items sample:', body.items[0] ? {
+        product_id: body.items[0].product_id,
+        quantity: body.items[0].quantity,
+        price_each: body.items[0].price_each,
+        has_display_snapshot: !!body.items[0].display_snapshot,
+        display_name: body.items[0].display_snapshot?.name
+      } : null)
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_ITEM_DATA',
+          message: '订单商品数据不完整，请返回购物车重新加入',
+          data: null,
+        },
+        { status: 400 }
+      )
     }
 
     // 验证收货信息
@@ -181,7 +237,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
+          code: 'INVALID_INPUT',
           message: '收货人姓名不能为空',
+          data: null,
         },
         { status: 400 }
       )
@@ -191,7 +249,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
+          code: 'INVALID_INPUT',
           message: '联系电话不能为空',
+          data: null,
         },
         { status: 400 }
       )
@@ -201,98 +261,90 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
+          code: 'INVALID_INPUT',
           message: '收货地址不能为空',
+          data: null,
         },
         { status: 400 }
       )
     }
 
-    // 7. 创建订单记录（status="pending"）
-    // 关键：user_id 来自验证后的 user.id，不是用户输入的，保证了安全性
-    const { data: orderData, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        user_id: userId,  // 来自验证后的用户，确保安全性
-        status: 'pending',
-        created_at: new Date().toISOString(),
-        shipping_name: body.shipping_name.trim(),
-        shipping_phone: body.shipping_phone.trim(),
-        shipping_address: body.shipping_address.trim(),
-      })
-      .select()
-      .single()
-
-    if (orderError || !orderData) {
-      console.error('[ERROR] Failed to create order:', orderError)
-      return NextResponse.json(
-        {
-          success: false,
-          message: '创建订单失败，请稍后重试',
-        },
-        { status: 500 }
-      )
-    }
-
-    const orderId = orderData.id
-
-    // 8. 批量插入订单商品记录
-    const orderItems = body.items.map((item) => ({
-      order_id: orderId,
-      product_id: item.product_id,
+    // 7. 准备 RPC 参数并调用（统一SKU抽象）
+    // 确保 product_id 转换为字符串（兼容 UUID 和数字 ID）
+    const itemsJson = body.items.map((item) => ({
+      product_id: String(item.product_id), // 统一转换为字符串（UUID 或数字 ID）
       quantity: item.quantity,
       price_each: item.price_each,
-      subtotal: item.price_each * item.quantity,
+      display_snapshot: item.display_snapshot  // 传递display快照
     }))
 
-    const { error: itemsError } = await supabase
-      .from('order_items')
-      .insert(orderItems)
+    // 添加调试日志：确认数据格式正确，准备调用 RPC
+    console.log('[POST /api/orders] 准备调用 RPC, items count:', itemsJson.length, 'First item:', itemsJson[0] ? {
+      product_id: itemsJson[0].product_id,
+      quantity: itemsJson[0].quantity,
+      price_each: itemsJson[0].price_each,
+      has_display_snapshot: !!itemsJson[0].display_snapshot,
+      display_name: itemsJson[0].display_snapshot?.name
+    } : 'N/A')
 
-    if (itemsError) {
-      console.error('[ERROR] Failed to create order items:', itemsError)
-      
-      // 如果插入订单商品失败，尝试删除已创建的订单（回滚）
-      await supabase.from('orders').delete().eq('id', orderId)
-      
+    const { data: rpcResult, error: rpcError } = await supabase.rpc(
+      'create_order_with_stock_check',
+      {
+        p_user_id: userId,  // 来自验证后的用户，确保安全性
+        p_items: itemsJson,
+        p_shipping_name: body.shipping_name.trim(),
+        p_shipping_phone: body.shipping_phone.trim(),
+        p_shipping_address: body.shipping_address.trim(),
+      }
+    )
+
+    // 添加日志：确认请求已进入 RPC
+    console.log('[POST /api/orders] RPC 调用完成, rpcError:', rpcError?.message || null, 'rpcResult:', rpcResult ? { success: rpcResult.success, code: rpcResult.code } : null)
+
+    if (rpcError) {
+      console.error('[ERROR] RPC call failed:', rpcError)
       return NextResponse.json(
         {
           success: false,
+          code: 'ORDER_CREATION_FAILED',
           message: '创建订单失败，请稍后重试',
+          data: null,
         },
         { status: 500 }
       )
     }
 
-    // 9. 计算总价并更新 orders.total_amount
-    const totalAmount = body.items.reduce((sum, item) => {
-      return sum + item.price_each * item.quantity
-    }, 0)
-
-    const { error: updateError } = await supabase
-      .from('orders')
-      .update({ total_amount: totalAmount })
-      .eq('id', orderId)
-
-    if (updateError) {
-      console.error('[ERROR] Failed to update order total amount:', updateError)
-      // 即使更新失败，订单和商品已经创建，返回成功但记录错误
-      // 或者可以选择回滚整个订单
+    // RPC 函数返回 JSONB，已经包含 success 和 data/code/message
+    // 直接透传 RPC 返回的错误给前端（JSON 格式）
+    // RPC 函数已不返回 PRODUCT_NOT_FOUND，所有错误直接透传
+    if (!rpcResult || !rpcResult.success) {
+      const errorCode = rpcResult?.code || 'ORDER_CREATION_FAILED'
+      const errorMessage = rpcResult?.message || '创建订单失败'
+      
       return NextResponse.json(
         {
           success: false,
-          message: '创建订单失败，请稍后重试',
+          code: errorCode,
+          message: errorMessage,
+          data: rpcResult?.data || null,
         },
-        { status: 500 }
+        { status: 400 }
       )
     }
 
-    // 10. 返回成功响应
+    // 成功响应
+    const orderId = rpcResult.data?.orderId
     return NextResponse.json(
       {
         success: true,
-        orderId: orderId,  // 返回 orderId 字段（与前端期望一致）
-        order_id: orderId,  // 保留向后兼容
-        status: 'pending',
+        data: {
+          orderId: orderId,
+          status: rpcResult.data?.status || 'pending',
+        },
+        // 保留向后兼容的字段
+        orderId: orderId,
+        order_id: orderId,
+        status: rpcResult.data?.status || 'pending',
       },
       { status: 200 }
     )
@@ -303,7 +355,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
+        code: 'SERVER_ERROR',
         message: '服务器错误，请稍后再试',
+        data: null,
       },
       { status: 500 }
     )

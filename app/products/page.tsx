@@ -168,6 +168,9 @@ function ProductsContent() {
                       reviews={product.reviews}
                       badge={product.badge}
                       link={`/products/${product.id}`}
+                      stock={product.stock}
+                      status={product.status || 'on_shelf'}
+                      derived_status={product.derived_status}
                     />
                   ))}
                 </div>

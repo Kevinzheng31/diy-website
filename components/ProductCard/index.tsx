@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { formatPriceUSD } from '@/utils/price'
+import { getDerivedStatus, isProductAvailable } from '@/utils/productAvailability'
 
 interface ProductCardProps {
   id: string | number  // 支持字符串（UUID）和数字 ID
@@ -18,6 +19,10 @@ interface ProductCardProps {
   dealMode?: boolean  // 是否显示特惠样式（优先使用）
   showDealStyle?: boolean  // 是否显示特惠样式（向后兼容，deprecated）
   condition?: 'used' | 'like_new' | 'new'  // 成色说明
+  stock?: number  // P0修复：库存数量
+  status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
+  scheduled_at?: string | null  // 定时上架时间（仅当status=SCHEDULED时使用）
+  derived_status?: 'ON_SALE' | 'SOLD_OUT' | 'OFF_SALE' | 'SCHEDULED'  // 派生状态（统一状态模型）
 }
 
 export default function ProductCard({
@@ -31,7 +36,11 @@ export default function ProductCard({
   link,
   dealMode,
   showDealStyle = false,
-  condition
+  condition,
+  stock = 0,  // P0修复：默认库存为0
+  status = 'ON_SALE',  // 默认状态为上架
+  scheduled_at,  // 定时上架时间
+  derived_status  // 派生状态（统一状态模型）
 }: ProductCardProps) {
   const { addToCart } = useCart()
   const requireAuth = useRequireAuth()
@@ -40,6 +49,13 @@ export default function ProductCard({
   
   // 统一处理：dealMode 优先，如果没有则使用 showDealStyle（向后兼容）
   const isDeal = dealMode ?? showDealStyle
+  
+  // 使用derived_status判断是否可购买（统一状态模型）
+  const currentDerivedStatus = derived_status || getDerivedStatus({ status, stock, scheduled_at })
+  const isAvailable = isProductAvailable({ status, stock, derived_status: currentDerivedStatus, scheduled_at })
+  
+  // 判断是否为定时上架状态
+  const isScheduled = currentDerivedStatus === 'SCHEDULED'
 
   // Toast 自动消失
   useEffect(() => {
@@ -51,12 +67,31 @@ export default function ProductCard({
     }
   }, [showToast])
 
-  // 处理加入购物车
+  // 处理加入购物车（统一SKU抽象）
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    
+    // P0修复：如果商品不可售，阻止加入购物车
+    if (!isAvailable) {
+      alert('商品暂时缺货，无法加入购物车')
+      return
+    }
+    
     requireAuth(() => {
-      addToCart(id)
+      // 根据link判断SKU类型：如果link以/deals/开头，则是super_deal，否则是product
+      const skuType = link.startsWith('/deals/') ? 'super_deal' : 'product'
+      
+      // 构建display快照
+      const display = {
+        name: name.trim() || `商品 ID: ${id}`,  // 确保name非空
+        image_url: image || undefined,
+        specs: undefined,  // ProductCard组件没有specs信息
+        source_label: isDeal ? '超级特惠' : undefined
+      }
+      
+      // 传递SKU信息、价格快照和展示快照
+      addToCart(skuType, id, currentPrice, display, originalPrice > currentPrice ? originalPrice : undefined)
       setShowToast(true)
     })
   }
@@ -130,12 +165,17 @@ export default function ProductCard({
         </div>
       )}
 
-      {/* 加入购物车按钮 */}
+      {/* 加入购物车按钮 - 根据状态禁用 */}
       <button
         onClick={handleAddToCart}
-        className="w-full px-4 py-2 bg-orange-500 text-white rounded-lg font-semibold hover:bg-orange-600 transition-colors text-sm relative"
+        disabled={!isAvailable || isScheduled}
+        className={`w-full px-4 py-2 rounded-lg font-semibold transition-colors text-sm relative ${
+          isAvailable && !isScheduled
+            ? 'bg-orange-500 text-white hover:bg-orange-600 cursor-pointer'
+            : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+        }`}
       >
-        加入购物车
+        {isScheduled ? '定时上架中' : (isAvailable ? '加入购物车' : '暂时缺货')}
         {/* Toast 提示 */}
         {showToast && (
           <div className="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-3 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap animate-fade-in z-10">

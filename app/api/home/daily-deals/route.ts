@@ -60,7 +60,9 @@ export async function GET(request: NextRequest) {
           name,
           image_url,
           price_current,
-          price_original
+          price_original,
+          status,
+          stock
         )
       `)
       .eq('is_active', true)
@@ -90,13 +92,22 @@ export async function GET(request: NextRequest) {
     // ==================================================
     console.log('[DailyDeals] 开始过滤数据...')
     
-    // 1. 过滤掉没有 product 的记录
+    // 1. 过滤掉没有 product 的记录，以及下架商品（修复：使用正确的状态值 ON_SALE）
     let filteredData = (allData || []).filter((deal: any) => {
       const hasProduct = deal.product && deal.product.id
       if (!hasProduct) {
         console.log(`  [过滤] id=${deal.id}: 没有 product 数据`)
+        return false
       }
-      return hasProduct
+      
+      // 修复：过滤掉非在售商品（status != 'ON_SALE'），匹配当前数据库状态机
+      const isOnSale = deal.product.status === 'ON_SALE'
+      if (!isOnSale) {
+        console.log(`  [过滤] id=${deal.id}: 商品不在售 (status=${deal.product.status})`)
+        return false
+      }
+      
+      return true
     })
     
     // TODO: remove debug later - 记录过滤 product 后的数量
@@ -160,24 +171,15 @@ export async function GET(request: NextRequest) {
 
     const count = filteredData.length
     
-    // TODO: remove debug later - 记录最终过滤后的数量
-    debug.afterTimeFilter = count
-    
-    // TODO: remove debug later - 取前2条记录作为示例，仅包含指定字段
-    debug.sample = filteredData.slice(0, 2).map((deal: any) => ({
-      id: deal.id,
-      is_active: deal.is_active,
-      start_at: deal.start_at,
-      end_at: deal.end_at,
-      order_index: deal.order_index ?? deal.sort ?? null,
-      product_id: deal.product_id
-    }))
+    // 记录最终过滤后的数量和商品ID列表（用于验证数据一致性）
+    const productIds = filteredData.map((deal: any) => deal.product?.id).filter(Boolean)
     
     console.log('[DailyDeals] 最终过滤后的数量:', count)
+    console.log('[DailyDeals] 最终返回的商品ID列表:', productIds)
     if (count > 0) {
-      console.log('[DailyDeals] 最终返回的数据:')
-      filteredData.forEach((deal: any, index: number) => {
-        console.log(`  [${index + 1}] id=${deal.id}, product_id=${deal.product?.id}, order_index=${deal.order_index ?? deal.sort ?? 'NULL'}`)
+      console.log('[DailyDeals] 最终返回的数据（前5条）:')
+      filteredData.slice(0, 5).forEach((deal: any, index: number) => {
+        console.log(`  [${index + 1}] id=${deal.id}, product_id=${deal.product?.id}, order_index=${deal.order_index ?? deal.sort ?? 'NULL'}, is_active=${deal.is_active}`)
       })
     } else {
       console.log('[DailyDeals] ⚠️ 警告：没有符合条件的特价商品！')

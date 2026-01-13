@@ -13,34 +13,31 @@ interface DealProduct {
   currentPrice: number
   badge?: string
   link: string
+  stock?: number  // P0修复：库存数量
+  status?: string  // P0修复：商品状态
+  derived_status?: 'on_shelf' | 'sold_out' | 'off_shelf'  // P0修复：统一状态模型，唯一计算来源
 }
 
 type SectionType = 'today' | 'hot' | 'new' | 'super' | 'all'
 
 function DealsContent() {
   const searchParams = useSearchParams()
-  const [activeSection, setActiveSection] = useState<SectionType>('all')
   const [products, setProducts] = useState<DealProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // 根据 URL 参数 from 设置默认展示专区（只做一次）
-  useEffect(() => {
+  // 【架构修复】完全由 URL 参数驱动，不使用 state 管理 activeSection
+  // 直接从 URL 读取，确保刷新后状态保持一致
+  const activeSection: SectionType = (() => {
     const from = searchParams.get('from')
-    if (from === 'today') {
-      setActiveSection('today')
-    } else if (from === 'hot') {
-      setActiveSection('hot')
-    } else if (from === 'new') {
-      setActiveSection('new')
-    } else if (from === 'super') {
-      setActiveSection('super')
-    } else {
-      setActiveSection('all')
-    }
-  }, [searchParams])
+    if (from === 'today') return 'today'
+    if (from === 'hot') return 'hot'
+    if (from === 'new') return 'new'
+    if (from === 'super') return 'super'
+    return 'all'
+  })()
 
-  // 根据 activeSection 加载不同的数据源
+  // 根据 URL 参数加载对应的数据源
   useEffect(() => {
     async function loadProducts() {
       try {
@@ -54,34 +51,46 @@ function DealsContent() {
           case 'today':
             apiUrl = '/api/home/daily-deals'
             dataTransformer = (data: any[]) => {
-              return data
-                .filter((item: any) => item.product && item.product.id)
-                .map((item: any) => ({
-                  id: item.product.id,
-                  name: item.product.name,
-                  image: item.product.image_url || '',
-                  originalPrice: item.product.price_original || 0,
-                  currentPrice: item.product.price_current || 0,
-                  badge: '特价',
-                  link: `/products/${item.product.id}`,
-                }))
+              // API 已经过滤了 is_active=true 和时间，并按 order_index 排序
+              // 这里只需要：1) 过滤掉没有 product 的项，2) 转换为显示格式
+              const validDeals = data.filter((item: any) => item.product && item.product.id)
+              
+              console.log('[DealsPage-today] API 返回总数:', data.length)
+              console.log('[DealsPage-today] 有效数据（有product）:', validDeals.length)
+              console.log('[DealsPage-today] 查看更多页显示的商品ID列表:', validDeals.map((item: any) => item.product.id))
+              
+              return validDeals.map((item: any) => ({
+                id: item.product.id,
+                name: item.product.name,
+                image: item.product.image_url || '',
+                originalPrice: item.product.price_original || 0,
+                currentPrice: item.product.price_current || 0,
+                badge: '特价',
+                link: `/products/${item.product.id}`,
+              }))
             }
             break
 
           case 'hot':
             apiUrl = '/api/home/hot-products'
             dataTransformer = (data: any[]) => {
-              return data
-                .filter((item: any) => item.product && item.product.id)
-                .map((item: any) => ({
-                  id: item.product.id,
-                  name: item.product.name,
-                  image: item.product.image_url || '',
-                  originalPrice: item.product.price_original || 0,
-                  currentPrice: item.product.price_current || 0,
-                  badge: '热销',
-                  link: `/products/${item.product.id}`,
-                }))
+              // API 已经过滤了 is_active=true，并按 order_index 排序
+              // 这里只需要：1) 过滤掉没有 product 的项，2) 转换为显示格式
+              const validProducts = data.filter((item: any) => item.product && item.product.id)
+              
+              console.log('[DealsPage-hot] API 返回总数:', data.length)
+              console.log('[DealsPage-hot] 有效数据（有product）:', validProducts.length)
+              console.log('[DealsPage-hot] 查看更多页显示的商品ID列表:', validProducts.map((item: any) => item.product.id))
+              
+              return validProducts.map((item: any) => ({
+                id: item.product.id,
+                name: item.product.name,
+                image: item.product.image_url || '',
+                originalPrice: item.product.price_original || 0,
+                currentPrice: item.product.price_current || 0,
+                badge: '热销',
+                link: `/products/${item.product.id}`,
+              }))
             }
             break
 
@@ -105,27 +114,40 @@ function DealsContent() {
           case 'super':
             apiUrl = '/api/deals'
             dataTransformer = (data: any[]) => {
-              return data.map((item: any) => {
-                const finalDealPrice = item.deal_price || 
-                  (item.discount_percent 
-                    ? item.original_price * (1 - item.discount_percent / 100)
-                    : item.original_price)
-                
-                let badge = '特惠'
-                if (item.deal_type === 'used') badge = '二手'
-                else if (item.deal_type === 'like_new') badge = '基本全新'
-                else if (item.deal_type === 'new_deal') badge = '全新特惠'
+              // P0修复：只处理derived_status != 'off_shelf'的商品（超级特惠模块独立规则）
+              return data
+                .filter((item: any) => {
+                  const derivedStatus = item.derived_status || 
+                    (item.status === 'off_shelf' ? 'off_shelf' : 
+                     (item.status === 'on_shelf' && (item.stock || 0) <= 0 ? 'sold_out' : 'on_shelf'))
+                  return derivedStatus !== 'off_shelf'
+                })
+                .map((item: any) => {
+                  const finalDealPrice = item.deal_price || 
+                    (item.discount_percent 
+                      ? item.original_price * (1 - item.discount_percent / 100)
+                      : item.original_price)
+                  
+                  let badge = '特惠'
+                  if (item.deal_type === 'used') badge = '二手'
+                  else if (item.deal_type === 'like_new') badge = '基本全新'
+                  else if (item.deal_type === 'new_deal') badge = '全新特惠'
 
-                return {
-                  id: item.id,
-                  name: item.title,
-                  image: item.cover_image || '',
-                  originalPrice: item.original_price,
-                  currentPrice: finalDealPrice,
-                  badge,
-                  link: `/deals/${item.id}`,
-                }
-              })
+                  return {
+                    id: item.id,
+                    name: item.title,
+                    image: item.cover_image || '',
+                    originalPrice: item.original_price,
+                    currentPrice: finalDealPrice,
+                    badge,
+                    link: `/deals/${item.id}`,
+                    stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
+                    status: item.status || 'off_shelf',  // P0修复：传递商品状态
+                    derived_status: item.derived_status || 
+                      (item.status === 'off_shelf' ? 'off_shelf' : 
+                       (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf')),  // P0修复：确保derived_status存在
+                  }
+                })
             }
             break
 
@@ -156,36 +178,36 @@ function DealsContent() {
 
           // 今日特价
           if (todayData.data && Array.isArray(todayData.data)) {
-            todayData.data
-              .filter((item: any) => item.product && item.product.id)
-              .forEach((item: any) => {
-                allProducts.push({
-                  id: item.product.id,
-                  name: item.product.name,
-                  image: item.product.image_url || '',
-                  originalPrice: item.product.price_original || 0,
-                  currentPrice: item.product.price_current || 0,
-                  badge: '特价',
-                  link: `/products/${item.product.id}`,
-                })
+            const validTodayDeals = todayData.data.filter((item: any) => item.product && item.product.id)
+            console.log('[DealsPage-all] 今日特价有效数据:', validTodayDeals.length)
+            validTodayDeals.forEach((item: any) => {
+              allProducts.push({
+                id: item.product.id,
+                name: item.product.name,
+                image: item.product.image_url || '',
+                originalPrice: item.product.price_original || 0,
+                currentPrice: item.product.price_current || 0,
+                badge: '特价',
+                link: `/products/${item.product.id}`,
               })
+            })
           }
 
           // 热销产品
           if (hotData.data && Array.isArray(hotData.data)) {
-            hotData.data
-              .filter((item: any) => item.product && item.product.id)
-              .forEach((item: any) => {
-                allProducts.push({
-                  id: item.product.id,
-                  name: item.product.name,
-                  image: item.product.image_url || '',
-                  originalPrice: item.product.price_original || 0,
-                  currentPrice: item.product.price_current || 0,
-                  badge: '热销',
-                  link: `/products/${item.product.id}`,
-                })
+            const validHotProducts = hotData.data.filter((item: any) => item.product && item.product.id)
+            console.log('[DealsPage-all] 热销产品有效数据:', validHotProducts.length)
+            validHotProducts.forEach((item: any) => {
+              allProducts.push({
+                id: item.product.id,
+                name: item.product.name,
+                image: item.product.image_url || '',
+                originalPrice: item.product.price_original || 0,
+                currentPrice: item.product.price_current || 0,
+                badge: '热销',
+                link: `/products/${item.product.id}`,
               })
+            })
           }
 
           // 新品上市
@@ -207,27 +229,40 @@ function DealsContent() {
 
           // 超级特惠
           if (superData.data && Array.isArray(superData.data)) {
-            superData.data.forEach((item: any) => {
-              const finalDealPrice = item.deal_price || 
-                (item.discount_percent 
-                  ? item.original_price * (1 - item.discount_percent / 100)
-                  : item.original_price)
-              
-              let badge = '特惠'
-              if (item.deal_type === 'used') badge = '二手'
-              else if (item.deal_type === 'like_new') badge = '基本全新'
-              else if (item.deal_type === 'new_deal') badge = '全新特惠'
-
-              allProducts.push({
-                id: item.id,
-                name: item.title,
-                image: item.cover_image || '',
-                originalPrice: item.original_price,
-                currentPrice: finalDealPrice,
-                badge,
-                link: `/deals/${item.id}`,
+            superData.data
+              .filter((item: any) => {
+                // P0修复：只处理derived_status != 'off_shelf'的商品（超级特惠模块独立规则）
+                const derivedStatus = item.derived_status || 
+                  (item.status === 'off_shelf' ? 'off_shelf' : 
+                   (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf'))
+                return derivedStatus !== 'off_shelf'
               })
-            })
+              .forEach((item: any) => {
+                const finalDealPrice = item.deal_price || 
+                  (item.discount_percent 
+                    ? item.original_price * (1 - item.discount_percent / 100)
+                    : item.original_price)
+                
+                let badge = '特惠'
+                if (item.deal_type === 'used') badge = '二手'
+                else if (item.deal_type === 'like_new') badge = '基本全新'
+                else if (item.deal_type === 'new_deal') badge = '全新特惠'
+
+                allProducts.push({
+                  id: item.id,
+                  name: item.title,
+                  image: item.cover_image || '',
+                  originalPrice: item.original_price,
+                  currentPrice: finalDealPrice,
+                  badge,
+                  link: `/deals/${item.id}`,
+                  stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
+                  status: item.status || 'off_shelf',  // P0修复：传递商品状态
+                  derived_status: item.derived_status || 
+                    (item.status === 'off_shelf' ? 'off_shelf' : 
+                     (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf')),  // P0修复：确保derived_status存在
+                })
+              })
           }
 
           // 去重：同一商品只保留一个
@@ -387,6 +422,9 @@ function DealsContent() {
                     badge={product.badge}
                     link={product.link}
                     dealMode={true}
+                    stock={product.stock}
+                    status={product.status}
+                    derived_status={product.derived_status}
                   />
                 ))}
               </div>

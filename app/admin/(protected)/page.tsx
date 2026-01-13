@@ -120,6 +120,12 @@ export default function AdminPage() {
               商品管理
             </Link>
             <Link
+              href="/admin/orders"
+              className="px-6 py-3 bg-yellow-600 text-on-dark rounded-lg hover:bg-yellow-700 transition-colors font-semibold"
+            >
+              📦 订单管理
+            </Link>
+            <Link
               href="/admin/products/new"
               className="px-6 py-3 bg-green-600 text-on-dark rounded-lg hover:bg-green-700 transition-colors font-semibold"
             >

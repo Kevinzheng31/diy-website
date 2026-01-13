@@ -4,18 +4,26 @@ import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/store/authStore'
-import { getProductById } from '@/data/products'
 import { formatPriceUSD } from '@/utils/price'
 import { supabase } from '@/lib/supabaseClient'
 import { getStatusText, getStatusColor, type OrderStatus } from '@/utils/orderStatus'
 
-// API 返回的订单数据类型（数据库字段，snake_case）
+// API 返回的订单数据类型（数据库字段，snake_case，统一SKU抽象）
+interface DisplaySnapshotFromAPI {
+  name: string
+  image_url?: string | null
+  specs?: Record<string, any> | null
+  source_label?: string | null
+}
+
 interface OrderItemFromAPI {
   id: string
   product_id: string
   quantity: number
   price_each: number
   subtotal: number
+  display_snapshot: DisplaySnapshotFromAPI | null  // 展示快照（优先使用）
+  product: null  // 不再使用，设为null
 }
 
 interface OrderFromAPI {
@@ -30,13 +38,22 @@ interface OrderFromAPI {
   items: OrderItemFromAPI[]
 }
 
-// 前端 UI 使用的订单数据类型（camelCase）
+// 前端 UI 使用的订单数据类型（camelCase，统一SKU抽象）
+interface UIDisplaySnapshot {
+  name: string
+  imageUrl?: string | null
+  specs?: Record<string, any> | null
+  sourceLabel?: string | null
+}
+
 interface UIOrderItem {
   id: string
-  productId: number  // 转换为 number
+  productId: string  // 保持为 string (UUID)
   quantity: number
   price: number
   subtotal: number
+  display: UIDisplaySnapshot | null  // 展示快照（必须使用）
+  product: null  // 不再使用，设为null
 }
 
 interface UIOrder {
@@ -63,7 +80,7 @@ export default function OrderDetailPage() {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  // 字段转换函数：将 API 返回的数据转换为前端 UI 使用的格式
+  // 字段转换函数：将 API 返回的数据转换为前端 UI 使用的格式（统一SKU抽象）
   const transformOrderData = (apiOrder: OrderFromAPI): UIOrder => {
     return {
       id: apiOrder.id,
@@ -76,10 +93,22 @@ export default function OrderDetailPage() {
       shippingAddress: apiOrder.shipping_address,
       items: apiOrder.items.map(item => ({
         id: item.id,
-        productId: parseInt(item.product_id, 10) || 0,  // product_id (string) → productId (number)
+        productId: item.product_id,  // 保持为 string (UUID)
         quantity: item.quantity,
         price: item.price_each,
-        subtotal: item.subtotal
+        subtotal: item.subtotal,
+        display: item.display_snapshot ? {
+          name: item.display_snapshot.name,
+          imageUrl: item.display_snapshot.image_url || null,
+          specs: item.display_snapshot.specs || null,
+          sourceLabel: item.display_snapshot.source_label || null
+        } : {
+          name: '商品信息不可用（历史快照缺失）',
+          imageUrl: null,
+          specs: null,
+          sourceLabel: null
+        },
+        product: null  // 不再使用
       }))
     }
   }
@@ -221,13 +250,13 @@ export default function OrderDetailPage() {
 
       // 2. 调用 API 更新订单状态
       const response = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`
         },
         body: JSON.stringify({
-          newStatus
+          nextStatus: newStatus
         })
       })
 
@@ -419,76 +448,120 @@ export default function OrderDetailPage() {
           {/* 3️⃣ 商品列表 */}
           <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">商品列表</h2>
-            <div className="space-y-4">
-              {order.items.map((item) => {
-                // 尝试从本地数据获取商品信息
-                // 注意：如果商品不在本地数据中（比如是从数据库创建的），只显示 product_id
-                const product = getProductById(item.productId)
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">商品信息</th>
+                    <th className="text-right py-3 px-4 text-sm font-semibold text-gray-700">单价</th>
+                    <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">数量</th>
+                    <th className="text-right py-3 px-4 text-sm font-semibold text-gray-700">小计</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {order.items.map((item) => {
+                    // 完全使用display快照展示商品信息（统一SKU抽象）
+                    const display = item.display
 
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow"
-                  >
-                    {/* 商品图片 */}
-                    {product && (
-                      <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                        <div
-                          className="w-full h-full bg-cover bg-center"
-                          style={{ backgroundImage: `url(${product.image})` }}
-                        />
-                      </div>
-                    )}
+                    // 从 specs JSONB 中提取规格信息（model/spec/title）
+                    // 优先查找常见字段：model, spec, title, 核心数, 容量, 规格等
+                    const getSpecText = (specs: Record<string, any> | null | undefined): string | null => {
+                      if (!specs || typeof specs !== 'object') return null
+                      
+                      // 按优先级查找规格字段
+                      const specFields = ['model', 'spec', 'title', '型号', '规格', '核心数', '容量', '频率', 'parts']
+                      for (const field of specFields) {
+                        if (specs[field]) {
+                          return typeof specs[field] === 'string' ? specs[field] : String(specs[field])
+                        }
+                      }
+                      
+                      // 如果没有找到，返回第一个非空字段值
+                      const firstSpec = Object.entries(specs).find(([_, value]) => value != null)
+                      return firstSpec ? `${firstSpec[0]}: ${firstSpec[1]}` : null
+                    }
 
-                    {/* 商品信息 */}
-                    <div className="flex-1 min-w-0">
-                      {product ? (
-                        <>
-                          <Link href={`/products/${product.id}`}>
-                            <h3 className="text-base font-semibold text-gray-900 hover:text-blue-600 transition-colors mb-1">
-                              {product.name}
-                            </h3>
-                          </Link>
-                          <p className="text-sm text-gray-600">
-                            {product.brand} / {product.category}
+                    const specText = display?.specs ? getSpecText(display.specs) : null
+
+                    return (
+                      <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td className="py-4 px-4">
+                          <div className="flex items-center gap-4">
+                            {/* 商品图片（使用display.imageUrl） */}
+                            {display?.imageUrl && (
+                              <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                                <img
+                                  src={display.imageUrl}
+                                  alt={display.name || '商品图片'}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    // 图片加载失败时隐藏图片
+                                    const target = e.target as HTMLImageElement
+                                    target.style.display = 'none'
+                                  }}
+                                />
+                              </div>
+                            )}
+                            {!display?.imageUrl && (
+                              <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
+                                <span className="text-xs text-gray-400">无图</span>
+                              </div>
+                            )}
+
+                            {/* 商品信息（完全使用display快照） */}
+                            <div className="flex-1 min-w-0">
+                              {display?.name && (
+                                <>
+                                  {display.sourceLabel && (
+                                    <p className="text-xs text-orange-600 mb-0.5 font-semibold">{display.sourceLabel}</p>
+                                  )}
+                                  <h3 className="text-base font-semibold text-gray-900 mb-1">
+                                    {display.name}
+                                  </h3>
+                                  {specText && (
+                                    <p className="text-sm text-gray-600 mb-1">
+                                      {specText}
+                                    </p>
+                                  )}
+                                </>
+                              )}
+                              {!display?.name && (
+                                <>
+                                  <h3 className="text-base font-semibold text-gray-900 mb-1">
+                                    商品 ID: {item.productId}
+                                  </h3>
+                                  <p className="text-sm text-gray-600">商品信息不可用（历史快照缺失）</p>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 单价 */}
+                        <td className="py-4 px-4 text-right">
+                          <p className="text-base font-semibold text-gray-900">
+                            {formatPriceUSD(item.price)}
                           </p>
-                        </>
-                      ) : (
-                        <>
-                          <h3 className="text-base font-semibold text-gray-900 mb-1">
-                            商品 ID: {item.productId}
-                          </h3>
-                          <p className="text-sm text-gray-600">商品信息加载中或已下架</p>
-                        </>
-                      )}
-                    </div>
+                        </td>
 
-                    {/* 单价 */}
-                    <div className="text-right min-w-[100px]">
-                      <p className="text-sm text-gray-600 mb-1">单价</p>
-                      <p className="text-base font-semibold text-gray-900">
-                        {formatPriceUSD(item.price)}
-                      </p>
-                    </div>
+                        {/* 数量 */}
+                        <td className="py-4 px-4 text-center">
+                          <p className="text-base font-semibold text-gray-900">
+                            {item.quantity}
+                          </p>
+                        </td>
 
-                    {/* 数量 */}
-                    <div className="text-center min-w-[80px]">
-                      <p className="text-sm text-gray-600 mb-1">数量</p>
-                      <p className="text-base font-semibold text-gray-900">
-                        x{item.quantity}
-                      </p>
-                    </div>
-
-                    {/* 小计 */}
-                    <div className="text-right min-w-[120px]">
-                      <p className="text-sm text-gray-600 mb-1">小计</p>
-                      <p className="text-lg font-bold text-red-600">
-                        {formatPriceUSD(item.subtotal)}
-                      </p>
-                    </div>
-                  </div>
-                )
-              })}
+                        {/* 小计 */}
+                        <td className="py-4 px-4 text-right">
+                          <p className="text-lg font-bold text-red-600">
+                            {formatPriceUSD(item.subtotal)}
+                          </p>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 

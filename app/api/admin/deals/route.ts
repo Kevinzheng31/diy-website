@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,8 +39,19 @@ export async function GET(request: NextRequest) {
 
     console.log('[AdminDeals] loaded', (data || []).length, 'deals')
 
+    // 为每个商品计算derived_status（统一状态模型）
+    const dealsWithStatus = (data || []).map((deal: any) => ({
+      ...deal,
+      stock: Number(deal.stock) || 0,
+      derived_status: getDerivedStatus({
+        status: deal.status || 'OFF_SALE',
+        stock: Number(deal.stock) || 0,
+        scheduled_at: deal.scheduled_at || null
+      })
+    }))
+
     return NextResponse.json({
-      data: data || [],
+      data: dealsWithStatus,
       error: null
     })
   } catch (error: unknown) {
@@ -128,7 +140,24 @@ export async function POST(request: NextRequest) {
     }
 
     // 创建超级特惠商品
-    const insertData = {
+    // 统一状态枚举：ON_SALE, OFF_SALE, SOLD_OUT, SCHEDULED
+    let statusValue: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED' = body.status || 'ON_SALE'
+    
+    // 验证状态值
+    const validStatuses = ['ON_SALE', 'OFF_SALE', 'SOLD_OUT', 'SCHEDULED']
+    if (!validStatuses.includes(statusValue)) {
+      statusValue = 'ON_SALE'  // 默认值
+    }
+    
+    // 如果状态是SCHEDULED，必须提供scheduled_at
+    if (statusValue === 'SCHEDULED' && !body.scheduled_at) {
+      return NextResponse.json(
+        { data: null, error: '定时上架必须填写上架时间' },
+        { status: 400 }
+      )
+    }
+    
+    const insertData: any = {
       title: body.title,
       deal_type: body.deal_type,
       description: body.description || null,
@@ -141,7 +170,14 @@ export async function POST(request: NextRequest) {
       stock: body.stock || 0,
       condition_note: body.condition_note || null,
       order_index: body.order_index ?? 0,
-      is_active: body.is_active !== undefined ? body.is_active : true,
+      status: statusValue,
+    }
+    
+    // 只有SCHEDULED状态才设置scheduled_at
+    if (statusValue === 'SCHEDULED' && body.scheduled_at) {
+      insertData.scheduled_at = body.scheduled_at
+    } else {
+      insertData.scheduled_at = null
     }
 
     const { data: newDeal, error: insertError } = await supabase

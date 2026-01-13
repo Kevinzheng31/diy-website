@@ -160,8 +160,19 @@ export default function CustomBuildPage() {
         createdAt: Date.now()
       })
 
-      // 将整个配置作为一个 item 加入购物车
-      addToCart(customBuildId)
+      // 构建display快照
+      const partNames = partsToAdd.map(part => part.name).filter(Boolean)
+      const display = {
+        name: '自定义装机',
+        image_url: partsToAdd[0]?.image || buildConfig.cpu?.image || buildConfig.gpu?.image,
+        specs: {
+          parts: partNames.join(' + ')
+        },
+        source_label: '自定义配置'
+      }
+
+      // 将整个配置作为一个 item 加入购物车（统一SKU抽象）
+      addToCart('custom_build', customBuildId, totalPrice, display)
 
       alert('已加入购物车')
     })

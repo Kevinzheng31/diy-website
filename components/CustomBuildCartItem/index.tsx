@@ -61,6 +61,8 @@ export default function CustomBuildCartItem({ customBuild, quantity }: CustomBui
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              width="64"
+              height="64"
             >
               <path
                 strokeLinecap="round"
@@ -127,7 +129,7 @@ export default function CustomBuildCartItem({ customBuild, quantity }: CustomBui
               className="p-2 text-gray-400 hover:text-red-600 transition-colors"
               title="删除"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"

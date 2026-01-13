@@ -7,8 +7,6 @@ import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { getBuildById } from '@/data/recommendedBuilds'
 import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
 import { getCustomBuild } from '@/utils/customBuildStorage'
-import { loadProducts } from '@/utils/productLoader'
-import { NormalizedProduct } from '@/types/product'
 import CartItem from '@/components/CartItem'
 import BuildCartItem from '@/components/BuildCartItem'
 import CustomBuildCartItem from '@/components/CustomBuildCartItem'
@@ -20,44 +18,6 @@ export default function CartPage() {
   const router = useRouter()
   const { items, isHydrated, getItemCount } = useCart()
   const requireAuth = useRequireAuth()
-  // 使用字符串键的 Map，因为 ID 可能是字符串或数字
-  const [products, setProducts] = useState<Map<string, NormalizedProduct>>(new Map())
-  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
-
-  // 加载产品数据（从数据库或 mock 数据）
-  useEffect(() => {
-    if (!isHydrated || items.length === 0) {
-      setIsLoadingProducts(false)
-      return
-    }
-
-    async function fetchProducts() {
-      try {
-        setIsLoadingProducts(true)
-        // 提取所有普通商品ID（排除整机配置）
-        const productIds = items
-          .filter(item => !isBuildCartId(item.id) && !isCustomBuildCartId(item.id))
-          .map(item => item.id)
-
-        if (productIds.length > 0) {
-          // 批量加载产品
-          const loadedProducts = await loadProducts(productIds)
-          // 使用字符串键，因为 ID 可能是字符串或数字
-          const productMap = new Map<string, NormalizedProduct>()
-          loadedProducts.forEach(p => {
-            productMap.set(String(p.id), p)
-          })
-          setProducts(productMap)
-        }
-      } catch (error) {
-        console.error('Failed to load products:', error)
-      } finally {
-        setIsLoadingProducts(false)
-      }
-    }
-
-    fetchProducts()
-  }, [items, isHydrated])
 
   // 处理去结算
   const handleCheckout = () => {
@@ -73,7 +33,7 @@ export default function CartPage() {
   }
 
   // 如果还未加载完成，显示加载状态
-  if (!isHydrated || isLoadingProducts) {
+  if (!isHydrated) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <p className="text-gray-600">加载中...</p>
@@ -81,47 +41,80 @@ export default function CartPage() {
     )
   }
 
-  // 根据购物车项匹配商品信息和整机配置
-  const cartItemsWithProducts = items
-    .map((item) => {
+  // 使用CartItem的display快照展示商品信息（统一SKU抽象）
+  // 重要：不再查询products表，所有展示信息都在CartItem.display快照中
+  const cartItemsWithDisplay = items
+    .map((cartItem) => {
       // 检查是否是推荐整机配置
-      if (isBuildCartId(item.id)) {
-        const buildId = cartIdToBuildId(item.id)
+      if (cartItem.sku_type === 'build' && isBuildCartId(cartItem.sku_id)) {
+        const buildId = cartIdToBuildId(cartItem.sku_id)
         if (buildId) {
           const build = getBuildById(buildId)
-          return build ? { type: 'build' as const, build, quantity: item.quantity } : null
+          return build ? { 
+            type: 'build' as const, 
+            build, 
+            quantity: cartItem.quantity, 
+            price_each: cartItem.price_each,
+            display: cartItem.display,
+            originalCartItemId: cartItem.sku_id
+          } : null
         }
         return null
       }
-      // 检查是否是自定义装机配置（只处理数字 ID）
-      if (isCustomBuildCartId(item.id)) {
-        // 自定义装机配置使用数字 ID
-        if (typeof item.id === 'number') {
-          const customBuild = getCustomBuild(item.id)
-          return customBuild ? { type: 'customBuild' as const, customBuild, quantity: item.quantity } : null
+      // 检查是否是自定义装机配置
+      if (cartItem.sku_type === 'custom_build' && isCustomBuildCartId(cartItem.sku_id)) {
+        if (typeof cartItem.sku_id === 'number') {
+          const customBuild = getCustomBuild(cartItem.sku_id)
+          return customBuild ? { 
+            type: 'customBuild' as const, 
+            customBuild, 
+            quantity: cartItem.quantity, 
+            price_each: cartItem.price_each,
+            display: cartItem.display,
+            originalCartItemId: cartItem.sku_id
+          } : null
         }
         return null
       }
-      // 普通商品 - 从加载的产品Map中获取（使用字符串键）
-      const product = products.get(String(item.id))
-      return product ? { type: 'product' as const, product, quantity: item.quantity } : null
+      // 普通商品或超级特惠商品 - 直接使用display快照
+      return { 
+        type: 'product' as const, 
+        sku_type: cartItem.sku_type,
+        sku_id: cartItem.sku_id,
+        quantity: cartItem.quantity,
+        price_each: cartItem.price_each,
+        original_price: cartItem.original_price,
+        display: cartItem.display,
+        originalCartItemId: cartItem.sku_id
+      }
     })
     .filter((item): item is (
-      | { type: 'product'; product: NormalizedProduct; quantity: number }
-      | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number }
-      | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number }
-    ) => item !== null)
+      | { type: 'product'; sku_type: string; sku_id: string | number; quantity: number; price_each: number; original_price?: number; display: any; originalCartItemId: string | number }
+      | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number }
+      | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number }
+    ) => {
+      // 验证价格快照（必须 > 0 且为有效数字）
+      if (!item || !item.price_each || item.price_each <= 0 || !Number.isFinite(item.price_each)) {
+        console.error('[Cart] Invalid price_each in cart item, filtering out:', item)
+        return false
+      }
+      // 验证数量（必须 >= 1）
+      if (!item.quantity || item.quantity < 1 || !Number.isInteger(item.quantity)) {
+        console.error('[Cart] Invalid quantity in cart item, filtering out:', item)
+        return false
+      }
+      // 验证display.name（必须非空）
+      if (!item.display || !item.display.name || typeof item.display.name !== 'string' || item.display.name.trim() === '') {
+        console.error('[Cart] Missing or empty display.name in cart item, filtering out:', item)
+        return false
+      }
+      return item !== null
+    })
 
-  // 计算总价
-  const totalPrice = cartItemsWithProducts.reduce((total, item) => {
-    if (item.type === 'product') {
-      return total + item.product.currentPrice * item.quantity
-    } else if (item.type === 'build') {
-      return total + item.build.totalPrice * item.quantity
-    } else {
-      // 自定义装机配置
-      return total + item.customBuild.price * item.quantity
-    }
+  // 计算总价（使用price_each快照，不再依赖查询的产品数据）
+  const totalPrice = cartItemsWithDisplay.reduce((total, item) => {
+    // 所有类型都使用price_each快照
+    return total + item.price_each * item.quantity
   }, 0)
 
   // 使用规范化后的数据统一计算摘要
@@ -163,9 +156,19 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* 左侧：商品列表 */}
             <div className="lg:col-span-2 space-y-4">
-              {cartItemsWithProducts.map((item) => {
+              {cartItemsWithDisplay.map((item) => {
                 if (item.type === 'product') {
-                  return <CartItem key={`product-${item.product.id}`} product={item.product} quantity={item.quantity} />
+                  return (
+                    <CartItem 
+                      key={`${item.sku_type}-${item.originalCartItemId}`} 
+                      display={item.display}
+                      quantity={item.quantity}
+                      price_each={item.price_each}
+                      original_price={item.original_price}
+                      sku_type={item.sku_type}
+                      sku_id={item.sku_id}
+                    />
+                  )
                 } else if (item.type === 'build') {
                   return <BuildCartItem key={`build-${item.build.id}`} build={item.build} quantity={item.quantity} />
                 } else {

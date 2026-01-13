@@ -1,5 +1,5 @@
 // API 路由：更新订单状态
-// PATCH /api/orders/[orderId]/status
+// PUT /api/orders/[orderId]/status
 export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -8,35 +8,28 @@ import { validateStatusTransition, type OrderStatus, ALL_ORDER_STATUSES } from '
 
 // 请求体类型定义
 interface UpdateStatusRequest {
-  newStatus: OrderStatus
+  nextStatus: OrderStatus
 }
 
 /**
- * PATCH /api/orders/[orderId]/status
- * 更新订单状态接口
+ * PUT /api/orders/[orderId]/status
+ * 更新订单状态接口（最小闭环）
  * 
  * 功能：
  * - 验证用户身份（Bearer Token）
- * - 验证订单归属（只能修改自己的订单）
- * - 验证状态流转规则（是否允许此状态变更）
- * - 更新数据库中的订单状态
+ * - 验证订单归属（订单所有者或 admin）
+ * - 验证状态流转规则（强约束）
+ * - 更新订单状态
+ * - 如需回滚库存（pending → cancelled），执行原子回滚
  * - 返回更新结果
  * 
- * 安全要求：
- * - 必须提供有效的 Bearer Token
- * - 只能修改当前登录用户自己的订单
- * - 必须符合状态流转规则
- * - 普通用户只能执行允许的操作（取消订单、确认收货）
- * - 管理员权限（预留，暂时与普通用户相同）
- * 
- * 权限控制：
- * - 普通用户允许：
- *   - pending → cancelled（取消未支付订单）
- *   - shipped → completed（确认收货）
- * - 管理员允许（TODO：未来扩展）：
- *   - 所有符合业务规则的状态变更
+ * 状态流转规则：
+ * - pending → paid ✅
+ * - pending → cancelled ✅（需回滚库存）
+ * - paid → cancelled ❌
+ * - cancelled → 任意 ❌
  */
-export async function PATCH(
+export async function PUT(
   request: NextRequest,
   { params }: { params: { orderId: string } }
 ) {
@@ -47,17 +40,27 @@ export async function PATCH(
     const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
     if (!supabaseUrl || !supabaseAnonKey) {
-      console.error('[PATCH /api/orders/[orderId]/status] ERROR: 缺少 Supabase URL 或 Anon Key')
+      console.error('[PUT /api/orders/[orderId]/status] ERROR: 缺少 Supabase URL 或 Anon Key')
       return NextResponse.json(
-        { success: false, message: 'Server misconfigured: missing Supabase credentials' },
+        { 
+          success: false, 
+          code: 'SERVER_ERROR',
+          message: 'Server misconfigured: missing Supabase credentials',
+          data: null,
+        },
         { status: 500 }
       )
     }
 
     if (!supabaseServiceRoleKey) {
-      console.error('[PATCH /api/orders/[orderId]/status] ERROR: 缺少 SUPABASE_SERVICE_ROLE_KEY')
+      console.error('[PUT /api/orders/[orderId]/status] ERROR: 缺少 SUPABASE_SERVICE_ROLE_KEY')
       return NextResponse.json(
-        { success: false, message: 'Server misconfigured: missing service role key' },
+        { 
+          success: false, 
+          code: 'SERVER_ERROR',
+          message: 'Server misconfigured: missing service role key',
+          data: null,
+        },
         { status: 500 }
       )
     }
@@ -70,7 +73,8 @@ export async function PATCH(
         {
           success: false,
           code: 'INVALID_ORDER_ID',
-          message: '订单ID无效'
+          message: '订单ID无效',
+          data: null,
         },
         { status: 400 }
       )
@@ -85,7 +89,8 @@ export async function PATCH(
         {
           success: false,
           code: 'UNAUTHORIZED',
-          message: '缺少认证 token'
+          message: '缺少认证 token',
+          data: null,
         },
         { status: 401 }
       )
@@ -106,12 +111,13 @@ export async function PATCH(
     } = await supabaseAuth.auth.getUser(token)
 
     if (userError || !user) {
-      console.error('[PATCH /api/orders/[orderId]/status] ERROR: 用户认证失败', userError?.message)
+      console.error('[PUT /api/orders/[orderId]/status] ERROR: 用户认证失败', userError?.message)
       return NextResponse.json(
         {
           success: false,
           code: 'UNAUTHORIZED',
-          message: '认证失败，请重新登录'
+          message: '认证失败，请重新登录',
+          data: null,
         },
         { status: 401 }
       )
@@ -124,42 +130,45 @@ export async function PATCH(
     try {
       body = await request.json()
     } catch (parseError) {
-      console.error('[PATCH /api/orders/[orderId]/status] ERROR: 解析请求体失败', parseError)
+      console.error('[PUT /api/orders/[orderId]/status] ERROR: 解析请求体失败', parseError)
       return NextResponse.json(
         {
           success: false,
-          code: 'INVALID_REQUEST',
-          message: '请求体格式错误，请提供 JSON 格式的 { newStatus: string }'
+          code: 'INVALID_INPUT',
+          message: '请求体格式错误，请提供 JSON 格式的 { nextStatus: string }',
+          data: null,
         },
         { status: 400 }
       )
     }
 
     // 7. 验证请求体
-    if (!body.newStatus || typeof body.newStatus !== 'string') {
+    if (!body.nextStatus || typeof body.nextStatus !== 'string') {
       return NextResponse.json(
         {
           success: false,
-          code: 'INVALID_STATUS',
-          message: '请求体必须包含 newStatus 字段（字符串）'
+          code: 'INVALID_INPUT',
+          message: '请求体必须包含 nextStatus 字段（字符串）',
+          data: null,
         },
         { status: 400 }
       )
     }
 
-    // 8. 验证 newStatus 是否为有效的订单状态
-    if (!ALL_ORDER_STATUSES.includes(body.newStatus as OrderStatus)) {
+    // 8. 验证 nextStatus 是否为有效的订单状态
+    if (!ALL_ORDER_STATUSES.includes(body.nextStatus as OrderStatus)) {
       return NextResponse.json(
         {
           success: false,
           code: 'INVALID_STATUS',
-          message: `无效的订单状态: ${body.newStatus}`
+          message: `无效的订单状态: ${body.nextStatus}`,
+          data: null,
         },
         { status: 400 }
       )
     }
 
-    const newStatus = body.newStatus as OrderStatus
+    const nextStatus = body.nextStatus as OrderStatus
 
     // 9. 创建使用 Service Role Key 的客户端（用于数据库操作）
     const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
@@ -169,106 +178,155 @@ export async function PATCH(
       },
     })
 
-    // 10. 查询订单（确保只能修改当前用户的订单）
-    // 关键安全点：同时检查 orderId 和 user_id，防止越权访问
+    // 10. 查询订单和用户权限
+    // 获取订单信息（包含 user_id 和 status）
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .select('id, user_id, status')
       .eq('id', orderId)
-      .eq('user_id', userId)  // 🔒 安全：确保只能修改自己的订单
       .single()
 
     // 11. 处理订单查询结果
     if (orderError || !orderData) {
-      // 订单不存在或不属于当前用户，返回 404
-      console.log('[PATCH /api/orders/[orderId]/status] 订单未找到或无权限', {
+      console.log('[PUT /api/orders/[orderId]/status] 订单未找到', {
         orderId,
-        userId,
         error: orderError?.message
       })
       return NextResponse.json(
         {
           success: false,
           code: 'ORDER_NOT_FOUND',
-          message: '订单不存在或无权限访问'
+          message: '订单不存在',
+          data: null,
         },
         { status: 404 }
       )
     }
 
     const currentStatus = orderData.status as OrderStatus
+    const orderUserId = orderData.user_id
 
-    // 12. 验证状态流转规则
-    // TODO: 未来可以从用户角色判断是否为管理员
-    // 暂时所有用户都按照普通用户权限处理
-    const isAdmin = false  // 预留：未来可以从数据库查询用户角色
+    // 12. 检查用户权限（订单所有者或 admin）
+    // 查询用户是否是 admin
+    const { data: profileData, error: profileError } = await supabase
+      .from('profiles')
+      .select('is_admin')
+      .eq('id', userId)
+      .single()
 
-    const validation = validateStatusTransition(currentStatus, newStatus, isAdmin)
+    const isAdmin = profileData?.is_admin === true
+
+    // 权限检查：必须是订单所有者或 admin
+    if (orderUserId !== userId && !isAdmin) {
+      console.log('[PUT /api/orders/[orderId]/status] 权限不足', {
+        orderId,
+        orderUserId,
+        userId,
+        isAdmin
+      })
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'FORBIDDEN',
+          message: '无权限访问此订单',
+          data: null,
+        },
+        { status: 403 }
+      )
+    }
+
+    // 13. 验证状态流转规则
+    const validation = validateStatusTransition(currentStatus, nextStatus, isAdmin)
 
     if (!validation.allowed) {
-      console.log('[PATCH /api/orders/[orderId]/status] 状态流转验证失败', {
+      console.log('[PUT /api/orders/[orderId]/status] 状态流转验证失败', {
         orderId,
         currentStatus,
-        newStatus,
+        nextStatus,
         reason: validation.reason
       })
       return NextResponse.json(
         {
           success: false,
           code: 'INVALID_STATUS_TRANSITION',
-          message: validation.reason || '该状态不允许执行此操作'
+          message: validation.reason || '订单状态不允许此变更',
+          data: null,
         },
         { status: 400 }
       )
     }
 
-    // 13. 更新订单状态
-    const { data: updatedOrder, error: updateError } = await supabase
-      .from('orders')
-      .update({ status: newStatus })
-      .eq('id', orderId)
-      .eq('user_id', userId)  // 双重检查，确保安全
-      .select('id, status')
-      .single()
+    // 14. 使用 RPC 函数原子性地更新订单状态和回滚库存（如果需要）
+    // 该函数在单个事务中完成：状态更新 + 库存回滚（如果需要）
+    const { data: updateResult, error: updateError } = await supabase.rpc(
+      'update_order_status_with_rollback',
+      {
+        p_order_id: orderId,
+        p_next_status: nextStatus,
+      }
+    )
 
-    if (updateError || !updatedOrder) {
-      console.error('[PATCH /api/orders/[orderId]/status] ERROR: 更新订单状态失败', updateError)
+    if (updateError || !updateResult || !updateResult.success) {
+      console.error('[PUT /api/orders/[orderId]/status] ERROR: 更新订单状态失败', updateError || updateResult)
+      const errorCode = updateResult?.code || 'UPDATE_FAILED'
+      const errorMessage = updateResult?.message || '更新订单状态失败，请稍后重试'
+      
+      // 如果是状态流转错误，返回 400
+      if (errorCode === 'INVALID_STATUS_TRANSITION') {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'INVALID_STATUS_TRANSITION',
+            message: errorMessage,
+            data: null,
+          },
+          { status: 400 }
+        )
+      }
+
+      // 其他错误返回 500
       return NextResponse.json(
         {
           success: false,
-          message: '更新订单状态失败，请稍后重试'
+          code: errorCode,
+          message: errorMessage,
+          data: null,
         },
         { status: 500 }
       )
     }
 
-    // 14. 返回成功响应
-    console.log('[PATCH /api/orders/[orderId]/status] 订单状态更新成功', {
+    // 16. 返回成功响应
+    console.log('[PUT /api/orders/[orderId]/status] 订单状态更新成功', {
       orderId,
       fromStatus: currentStatus,
-      toStatus: newStatus,
-      userId
+      toStatus: nextStatus,
+      userId,
+      isAdmin
     })
 
     return NextResponse.json(
       {
         success: true,
-        message: '订单状态已更新',
-        status: newStatus
+        data: {
+          orderId: orderId,
+          status: nextStatus,
+        },
       },
       { status: 200 }
     )
   } catch (error: unknown) {
     // 捕获所有未预期的错误，确保 API 一定返回响应
-    console.error('[PATCH /api/orders/[orderId]/status] ERROR: 未预期的错误', error)
+    console.error('[PUT /api/orders/[orderId]/status] ERROR: 未预期的错误', error)
     const err = error as { message?: string }
     return NextResponse.json(
       {
         success: false,
-        message: '服务器错误，请稍后再试'
+        code: 'SERVER_ERROR',
+        message: '服务器错误，请稍后再试',
+        data: null,
       },
       { status: 500 }
     )
   }
 }
-

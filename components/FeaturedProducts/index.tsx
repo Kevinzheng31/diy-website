@@ -5,58 +5,60 @@ import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
 import type { FeaturedDeal } from '@/types/homeContent'
 
+type DataState = 'loading' | 'ready' | 'error'
+
 export default function FeaturedProducts() {
   const [featuredDeals, setFeaturedDeals] = useState<FeaturedDeal[]>([])
-  const [loading, setLoading] = useState(true)
+  const [dataState, setDataState] = useState<DataState>('loading')
 
   // 加载数据
   useEffect(() => {
     async function loadData() {
       try {
-        setLoading(true)
+        // 【状态修复】明确设置为 loading，禁止在 loading 期间判断 data.length
+        setDataState('loading')
+        setFeaturedDeals([]) // 重置数据，避免显示旧数据
+        
         // 只加载今日特价数据（新品上市已移至独立的 NewProducts 组件）
         const dealsRes = await fetch('/api/home/daily-deals', { cache: 'no-store' })
         const dealsResult = await dealsRes.json()
 
-        // 处理今日特价数据：从 { data: [...] } 格式转换
+        // 处理今日特价数据：API 已经过滤了 is_active=true 和时间，并按 order_index 排序
+        // 这里只需要：1) 过滤掉没有 product 的项（双重保护），2) 限制显示前4个
         if (dealsRes.ok && dealsResult.data && Array.isArray(dealsResult.data)) {
-          // 1. 过滤掉没有 product 的项（双重保护）
-          let transformedDeals = dealsResult.data
+          // 过滤掉没有 product 的项（双重保护）
+          const validDeals = dealsResult.data
             .filter((deal: any) => deal.product && deal.product.id)
             .map((deal: any) => ({
               id: deal.id,
               product_id: deal.product.id,
               product: deal.product,
               is_active: deal.is_active ?? true,
-              // 优先使用 order_index，如果为 null，再用 sort（兼容历史字段）
               order_index: deal.order_index ?? deal.sort ?? 0,
             }))
 
-          // 2. 去重：同一 product_id 只保留一个（双重保护，虽然 API 已去重）
-          const productMap = new Map<string, typeof transformedDeals[0]>()
-          transformedDeals.forEach((deal: typeof transformedDeals[0]) => {
-            const existingDeal = productMap.get(deal.product_id)
-            if (!existingDeal || deal.order_index < existingDeal.order_index) {
-              productMap.set(deal.product_id, deal)
-            }
-          })
-          transformedDeals = Array.from(productMap.values())
-
-          // 3. 按 order_index 排序
-          transformedDeals.sort((a: typeof transformedDeals[0], b: typeof transformedDeals[0]) => a.order_index - b.order_index)
-
-          // 4. 限制最多显示 4 个商品
-          console.log('[FeaturedProducts] loaded daily deals:', transformedDeals.length)
-          setFeaturedDeals(transformedDeals.slice(0, 4))
+          // API 已经按 order_index 排序，直接取前4个
+          const displayDeals = validDeals.slice(0, 4)
+          
+          console.log('[FeaturedProducts] API 返回总数:', dealsResult.data.length)
+          console.log('[FeaturedProducts] 有效数据（有product）:', validDeals.length)
+          console.log('[FeaturedProducts] 首页显示数量:', displayDeals.length)
+          console.log('[FeaturedProducts] 首页显示的商品ID列表:', displayDeals.map((d: any) => d.product_id))
+          
+          // 【状态修复】只有在请求完成后才设置数据和状态
+          setFeaturedDeals(displayDeals)
+          setDataState('ready') // 明确标记为 ready，此时才允许判断 data.length
         } else {
           console.log('[FeaturedProducts] no daily deals data or error:', dealsResult.error)
+          // 【状态修复】API 返回错误，但请求已完成，设置为 ready（允许判断空数据）
           setFeaturedDeals([])
+          setDataState('ready')
         }
       } catch (error) {
         console.error('[FeaturedProducts] 加载数据失败:', error)
-        setFeaturedDeals([]) // 确保错误时也设置为空数组
-      } finally {
-        setLoading(false)
+        // 【状态修复】请求失败，设置为 error 状态
+        setFeaturedDeals([])
+        setDataState('error')
       }
     }
 
@@ -78,10 +80,13 @@ export default function FeaturedProducts() {
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {loading ? (
+            {/* 【状态修复】严格按状态渲染：loading → skeleton，ready → 判断数据，error → 错误提示 */}
+            {dataState === 'loading' ? (
               <div className="col-span-4 text-center py-8 text-gray-500">加载中...</div>
-            ) : featuredDeals.length === 0 ? (
-              <div className="col-span-4 text-center py-8 text-gray-500">暂无特价商品</div>
+            ) : dataState === 'error' ? (
+              <div className="col-span-4 text-center py-8 text-gray-500">加载失败，请稍后重试</div>
+            ) : dataState === 'ready' && featuredDeals.length === 0 ? (
+              <div className="col-span-4 text-center py-8 text-gray-500">暂无特价商品，即将上线</div>
             ) : (
               featuredDeals.map((deal) => {
                 const product = deal.product
@@ -97,6 +102,8 @@ export default function FeaturedProducts() {
                     reviews={0}
                     badge="特价"
                     link={`/products/${product.id}`}
+                    stock={product.stock || 0}
+                    status={product.status || 'active'}
                   />
                 )
               })

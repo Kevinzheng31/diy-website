@@ -84,9 +84,9 @@ export default function PCBuildRecommendations() {
                   ) : null}
                   {/* 占位图（当没有图片或图片加载失败时显示） */}
                   <div 
-                    className={`w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center ${build.cover_image ? 'hidden' : ''} placeholder`}
+                    className={`absolute inset-0 bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center ${build.cover_image ? 'hidden' : ''} placeholder`}
                   >
-                    <svg className="w-16 h-16 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-16 h-16 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="64" height="64">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>

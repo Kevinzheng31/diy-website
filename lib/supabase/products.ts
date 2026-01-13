@@ -14,7 +14,7 @@ export interface Product {
   price_original?: number | null
   price_current?: number | null
   stock: number
-  status: 'active' | 'hidden' | 'disabled'
+  status: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
   image_url?: string | null  // 兼容旧字段
   main_image_url?: string | null  // 商品主图 URL
   gallery?: string[] | null  // 商品图片画廊（JSONB 数组）
@@ -139,7 +139,7 @@ export interface CreateProductData {
   price_original?: number | null
   price_current?: number | null
   stock: number
-  status: 'active' | 'hidden'
+  status: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
   image_url?: string | null
   specs?: Record<string, any> | null
 }
@@ -325,7 +325,7 @@ export interface UpdateProductData {
   price_original?: number | null
   price_current?: number | null
   stock?: number
-  status?: 'active' | 'hidden' | 'disabled'
+  status?: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
   image_url?: string | null  // 兼容旧字段
   main_image_url?: string | null
   gallery?: string[] | null

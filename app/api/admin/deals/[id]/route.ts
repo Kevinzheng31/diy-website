@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function PATCH(
   request: NextRequest,
@@ -93,15 +94,46 @@ export async function PATCH(
     if (body.stock !== undefined) updateData.stock = body.stock
     if (body.condition_note !== undefined) updateData.condition_note = body.condition_note
     if (body.order_index !== undefined) updateData.order_index = body.order_index
-    if (body.is_active !== undefined) updateData.is_active = body.is_active
+    // 统一状态枚举：ON_SALE, OFF_SALE, SOLD_OUT, SCHEDULED
+    if (body.status !== undefined) {
+      // 验证状态值
+      const validStatuses = ['ON_SALE', 'OFF_SALE', 'SOLD_OUT', 'SCHEDULED']
+      if (validStatuses.includes(body.status)) {
+        updateData.status = body.status
+        
+        // 如果状态是SCHEDULED，必须提供scheduled_at
+        if (body.status === 'SCHEDULED') {
+          if (!body.scheduled_at) {
+            return NextResponse.json(
+              { data: null, error: '定时上架必须填写上架时间' },
+              { status: 400 }
+            )
+          }
+          updateData.scheduled_at = body.scheduled_at
+        } else {
+          // 非SCHEDULED状态，清空scheduled_at
+          updateData.scheduled_at = null
+        }
+      }
+    }
+    if (body.scheduled_at !== undefined && body.status === 'SCHEDULED') {
+      updateData.scheduled_at = body.scheduled_at
+    }
 
-    // 更新超级特惠商品
-    const { data: updatedDeal, error: updateError } = await supabase
+    // 检查是否有字段需要更新
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { data: null, error: '没有字段需要更新' },
+        { status: 400 }
+      )
+    }
+
+    // 更新超级特惠商品（必须检查返回行数）
+    const { data: updatedDeals, error: updateError } = await supabase
       .from('super_deal_products')
       .update(updateData)
       .eq('id', params.id)
       .select()
-      .single()
 
     if (updateError) {
       console.error('更新超级特惠商品失败:', updateError)
@@ -111,15 +143,28 @@ export async function PATCH(
       )
     }
 
-    if (!updatedDeal) {
+    // 强制检查：必须更新至少1行
+    if (!updatedDeals || updatedDeals.length === 0) {
       return NextResponse.json(
-        { data: null, error: '超级特惠商品不存在' },
+        { data: null, error: '状态更新失败，未更新任何记录' },
         { status: 404 }
       )
     }
 
+    const updatedDeal = updatedDeals[0]
+
+    // 为商品计算derived_status（统一状态模型）
+    const dealWithStatus = {
+      ...updatedDeal,
+      derived_status: getDerivedStatus({
+        status: updatedDeal.status || 'OFF_SALE',
+        stock: updatedDeal.stock || 0,
+        scheduled_at: updatedDeal.scheduled_at || null
+      })
+    }
+
     return NextResponse.json({
-      data: updatedDeal,
+      data: dealWithStatus,
       error: null
     })
   } catch (error: unknown) {

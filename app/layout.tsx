@@ -1,10 +1,6 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import Header from '@/components/Header'
-import { CartProvider } from '@/store/cartStore'
-import { AuthProvider } from '@/store/authStore'
-import { OrderProvider } from '@/store/orderStore'
-import { ToastProvider } from '@/components/Toast/ToastContext'
+import ClientLayout from '@/components/ClientLayout'
 
 export const metadata: Metadata = {
   title: '电脑DIY平台 - 专业的电脑硬件选购与装机指南',
@@ -19,16 +15,9 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body className="min-h-screen bg-gray-50">
-        <AuthProvider>
-          <OrderProvider>
-            <CartProvider>
-              <ToastProvider>
-                <Header />
-                {children}
-              </ToastProvider>
-            </CartProvider>
-          </OrderProvider>
-        </AuthProvider>
+        <ClientLayout>
+          {children}
+        </ClientLayout>
       </body>
     </html>
   )

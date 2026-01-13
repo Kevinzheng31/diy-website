@@ -28,13 +28,26 @@ export default function BuildDetailPage() {
     }
   }, [showToast])
 
-  // 处理加入购物车
+  // 处理加入购物车（统一SKU抽象）
   const handleAddToCart = () => {
     if (!build) return
     requireAuth(() => {
       try {
         const cartId = buildIdToCartId(build.id)
-        addToCart(cartId)
+        // 构建display快照
+        const display = {
+          name: build.name || `整机配置 ${build.id}`,
+          image_url: build.components[0]?.image,  // 使用第一个组件的图片
+          specs: {
+            cpu: build.components.find(c => c.type === 'CPU')?.name,
+            gpu: build.components.find(c => c.type === 'GPU')?.name,
+            motherboard: build.components.find(c => c.type === 'Motherboard')?.name,
+            // ... 其他组件
+          },
+          source_label: '推荐配置'
+        }
+        // 传递SKU信息、价格快照和展示快照
+        addToCart('build', cartId, build.totalPrice, display)
         setShowToast(true)
       } catch (error) {
         console.error('Failed to add build to cart:', error)
@@ -42,13 +55,25 @@ export default function BuildDetailPage() {
     })
   }
 
-  // 处理立即购买
+  // 处理立即购买（统一SKU抽象）
   const handleBuyNow = () => {
     if (!build) return
     requireAuth(() => {
       try {
         const cartId = buildIdToCartId(build.id)
-        addToCart(cartId)
+        // 构建display快照
+        const display = {
+          name: build.name || `整机配置 ${build.id}`,
+          image_url: build.components[0]?.image,
+          specs: {
+            cpu: build.components.find(c => c.type === 'CPU')?.name,
+            gpu: build.components.find(c => c.type === 'GPU')?.name,
+            motherboard: build.components.find(c => c.type === 'Motherboard')?.name,
+          },
+          source_label: '推荐配置'
+        }
+        // 传递SKU信息、价格快照和展示快照
+        addToCart('build', cartId, build.totalPrice, display)
         // 延迟跳转，确保购物车已更新
         setTimeout(() => {
           router.push('/checkout')

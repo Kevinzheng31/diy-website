@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function PATCH(
   request: NextRequest,
@@ -49,7 +50,30 @@ export async function PATCH(
     if (body.price_original !== undefined) updateData.price_original = body.price_original
     if (body.price_current !== undefined) updateData.price_current = body.price_current
     if (body.stock !== undefined) updateData.stock = body.stock
-    if (body.status !== undefined) updateData.status = body.status
+    if (body.status !== undefined) {
+      // 验证状态值
+      const validStatuses = ['ON_SALE', 'OFF_SALE', 'SOLD_OUT', 'SCHEDULED']
+      if (validStatuses.includes(body.status)) {
+        updateData.status = body.status
+        
+        // 如果状态是SCHEDULED，必须提供scheduled_at
+        if (body.status === 'SCHEDULED') {
+          if (!body.scheduled_at) {
+            return NextResponse.json(
+              { data: null, error: '定时上架必须填写上架时间' },
+              { status: 400 }
+            )
+          }
+          updateData.scheduled_at = body.scheduled_at
+        } else {
+          // 非SCHEDULED状态，清空scheduled_at
+          updateData.scheduled_at = null
+        }
+      }
+    }
+    if (body.scheduled_at !== undefined && body.status === 'SCHEDULED') {
+      updateData.scheduled_at = body.scheduled_at
+    }
     
     // 图片字段
     // 优先使用 image_url（兼容旧字段），其次使用 main_image_url（新字段）
@@ -99,8 +123,18 @@ export async function PATCH(
       )
     }
 
+    // 为商品计算derived_status（统一状态模型）
+    const productWithStatus = {
+      ...updatedProduct,
+      derived_status: getDerivedStatus({
+        status: updatedProduct.status,
+        stock: updatedProduct.stock,
+        scheduled_at: updatedProduct.scheduled_at
+      })
+    }
+
     return NextResponse.json({
-      data: updatedProduct,
+      data: productWithStatus,
       error: null
     })
   } catch (error: unknown) {

@@ -1,0 +1,25 @@
+// 最小可运行骨架 - 用于验证基础结构
+// 如果当前 layout.tsx 有问题，可以临时替换为这个版本
+
+import type { Metadata } from 'next'
+import './globals.css'
+
+export const metadata: Metadata = {
+  title: '电脑DIY平台',
+  description: '专业的电脑DIY平台',
+}
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <html lang="zh-CN">
+      <body className="min-h-screen bg-gray-50">
+        {children}
+      </body>
+    </html>
+  )
+}
+

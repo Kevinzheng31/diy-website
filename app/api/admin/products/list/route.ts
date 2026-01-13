@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,7 +36,17 @@ export async function GET(request: NextRequest) {
 
     console.log(`[admin/products] loaded ${data?.length || 0} products`)
 
-    return NextResponse.json({ data, error: null })
+    // 为每个商品计算derived_status（统一状态模型）
+    const productsWithStatus = (data || []).map((product: any) => ({
+      ...product,
+      derived_status: getDerivedStatus({
+        status: product.status,
+        stock: product.stock,
+        scheduled_at: product.scheduled_at || null
+      })
+    }))
+
+    return NextResponse.json({ data: productsWithStatus, error: null })
   } catch (err: any) {
     console.error('[admin/products] fatal:', err)
     return NextResponse.json({ data: null, error: err.message }, { status: 500 })

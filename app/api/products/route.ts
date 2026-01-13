@@ -1,6 +1,7 @@
 // API 路由：从 Supabase 读取 products 表数据
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabaseServer'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 /**
  * GET /api/products
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest) {
     // 构建查询：使用 LEFT JOIN categories 表获取分类信息
     // 注意：products.category 字段已删除，只使用 category_id
     // 使用 category:categories!category_id 语法，返回单个对象而不是数组
+    // P0修复：只返回上架商品（status = 'on_shelf'），库存由前端控制是否可购买
     let query = supabaseServer
       .from('products')
       .select(`
@@ -36,6 +38,7 @@ export async function GET(request: NextRequest) {
           slug
         )
       `)
+      .neq('status', 'OFF_SALE')  // 只返回非下架商品（ON_SALE, SOLD_OUT, SCHEDULED）
       .order('created_at', { ascending: false })
 
     // 如果指定了分类 slug，先查询 categories 表找到对应的 category
@@ -130,6 +133,13 @@ export async function GET(request: NextRequest) {
         }
       }
       
+      // 计算derived_status（统一状态模型）
+      const derivedStatus = getDerivedStatus({
+        status: product.status,
+        stock: product.stock,
+        scheduled_at: product.scheduled_at || null
+      })
+      
       // 如果有关联的 category 对象，使用 category 的信息
       if (product.category && typeof product.category === 'object' && product.category.name) {
         return {
@@ -140,6 +150,7 @@ export async function GET(request: NextRequest) {
           main_image_url: imageUrl, // 统一图片字段
           image_url: imageUrl, // 兼容旧字段
           gallery: gallery, // 画廊数组
+          derived_status: derivedStatus, // P0修复：添加语义化状态
         }
       } 
       // 如果没有分类信息（category_id 存在但 JOIN 失败，或 category_id 为 null）
@@ -153,6 +164,7 @@ export async function GET(request: NextRequest) {
           main_image_url: imageUrl, // 统一图片字段
           image_url: imageUrl, // 兼容旧字段
           gallery: gallery, // 画廊数组
+          derived_status: derivedStatus, // P0修复：添加语义化状态
         }
       }
     })

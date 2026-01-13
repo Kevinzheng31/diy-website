@@ -17,6 +17,7 @@ export async function GET(request: Request) {
     
     // 先获取所有商品，然后在内存中过滤出特惠商品（price_original > price_current）
     // 注意：Supabase 不支持在 where 条件中直接比较两个字段，需要获取数据后过滤
+    // P0修复：只返回上架商品（status = 'on_shelf'）
     const { data: allProducts, error: queryError } = await supabaseServer
       .from('products')
       .select(`
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
           slug
         )
       `)
+      .eq('status', 'on_shelf')
       .order('created_at', { ascending: false })
 
     if (queryError) {

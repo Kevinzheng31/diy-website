@@ -24,6 +24,9 @@ export interface SupabaseProduct {
   price_current?: number | null  // 数据库字段名
   // reviews 字段在数据库中不存在，已删除
   stock?: number | null
+  status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED' | null  // 统一商品状态枚举
+  scheduled_at?: string | null  // 定时上架时间（仅当 status = SCHEDULED 时使用）
+  derived_status?: 'ON_SALE' | 'SOLD_OUT' | 'OFF_SALE' | 'SCHEDULED'  // 派生状态（统一状态模型）
   description?: string | null
   // is_deal 字段在数据库中不存在，已删除
   // condition 字段在数据库中不存在，已删除
@@ -62,6 +65,9 @@ export interface NormalizedProduct {
   
   // 状态
   stock: number
+  status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
+  scheduled_at?: string | null  // 定时上架时间（仅当 status = SCHEDULED 时使用）
+  derived_status?: 'ON_SALE' | 'SOLD_OUT' | 'OFF_SALE' | 'SCHEDULED'  // 派生状态（统一状态模型）
   badge?: '特价' | '热销' | '新品'  // 数据库中没有，固定为 undefined
   isDeal?: boolean  // 数据库中没有，通过 price_original > price_current 计算
   condition?: 'used' | 'like_new' | 'new'  // 数据库中没有，固定为 undefined
@@ -161,6 +167,9 @@ export function transformProduct(dbProduct: SupabaseProduct): NormalizedProduct 
     rating: 0, // rating 字段在数据库中不存在，固定为 0
     reviews: 0, // reviews 字段在数据库中不存在，固定为 0
     stock: dbProduct.stock || 0,
+    status: (dbProduct.status as 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED') || 'ON_SALE',  // 统一状态枚举，默认为ON_SALE
+    scheduled_at: dbProduct.scheduled_at || null,  // 定时上架时间
+    derived_status: dbProduct.derived_status,  // 派生状态（统一状态模型）
     badge: undefined, // badge 字段在数据库中不存在，固定为 undefined
     // isDeal 和 condition 字段在数据库中不存在，通过价格计算或使用默认值
     isDeal: originalPrice > currentPrice && originalPrice > 0, // 通过价格判断是否为特惠

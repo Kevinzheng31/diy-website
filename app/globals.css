@@ -578,24 +578,175 @@ input[type="range"]::-moz-range-thumb:hover {
 }
 
 /* ============================================
-   输入框 placeholder 样式修复
+   全局输入框可读性保障（防御性样式）
+   确保在任何状态下文字始终清晰可读
    ============================================ */
 
-input::placeholder,
-textarea::placeholder {
-  color: var(--text-muted) !important;
-  opacity: 0.8;
+/* 基础输入框样式 - 明确指定颜色，不依赖默认值 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+textarea,
+select {
+  /* 文字颜色 - 深色文字确保可读性 */
+  color: #111827 !important;
+  /* 背景颜色 - 白色背景确保对比度 */
+  background-color: #FFFFFF !important;
+  /* 确保文字颜色优先级最高 */
+  -webkit-text-fill-color: #111827 !important;
 }
 
-/* 确保正常输入文字颜色不受影响 */
-input,
-textarea {
-  color: var(--text-primary);
+/* 默认状态 - 确保基础可读性 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not(:disabled),
+textarea:not(:disabled),
+select:not(:disabled) {
+  color: #111827 !important;
+  background-color: #FFFFFF !important;
+  -webkit-text-fill-color: #111827 !important;
 }
 
-/* 输入框聚焦时的文字颜色 */
-input:focus,
-textarea:focus {
-  color: var(--text-primary);
+/* 聚焦状态 - 保持文字可读 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):active,
+textarea:focus,
+textarea:focus-visible,
+textarea:active,
+select:focus,
+select:focus-visible,
+select:active {
+  color: #111827 !important;
+  background-color: #FFFFFF !important;
+  -webkit-text-fill-color: #111827 !important;
+}
+
+/* 禁用状态 - 保持可读但降低对比度 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):disabled,
+textarea:disabled,
+select:disabled {
+  color: #6B7280 !important;
+  background-color: #F3F4F6 !important;
+  -webkit-text-fill-color: #6B7280 !important;
+  opacity: 1 !important;
+}
+
+/* Placeholder 样式 - 确保占位符可读但不与输入文字混淆 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"])::placeholder,
+textarea::placeholder,
+select::placeholder {
+  color: #9CA3AF !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #9CA3AF !important;
+}
+
+/* 聚焦时的 placeholder - 保持可读 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus::placeholder,
+textarea:focus::placeholder,
+select:focus::placeholder {
+  color: #9CA3AF !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #9CA3AF !important;
+}
+
+/* 浏览器自动填充样式 - 覆盖浏览器默认样式确保可读 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:hover,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:active {
+  /* 覆盖浏览器自动填充的黄色背景 */
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  /* 确保文字颜色可读 */
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  /* 确保背景色为白色 */
+  background-color: #FFFFFF !important;
+  /* 保持文字大小 */
+  font-size: inherit !important;
+  /* 保持字体族 */
+  font-family: inherit !important;
+}
+
+/* 暗色模式下的输入框样式 - 确保暗色模式下也可读 */
+@media (prefers-color-scheme: dark) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not(:disabled),
+  textarea:not(:disabled),
+  select:not(:disabled) {
+    color: #F9FAFB !important;
+    background-color: #1F2937 !important;
+    -webkit-text-fill-color: #F9FAFB !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):active,
+  textarea:focus,
+  textarea:focus-visible,
+  textarea:active,
+  select:focus,
+  select:focus-visible,
+  select:active {
+    color: #F9FAFB !important;
+    background-color: #1F2937 !important;
+    -webkit-text-fill-color: #F9FAFB !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):disabled,
+  textarea:disabled,
+  select:disabled {
+    color: #9CA3AF !important;
+    background-color: #374151 !important;
+    -webkit-text-fill-color: #9CA3AF !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"])::placeholder,
+  textarea::placeholder,
+  select::placeholder {
+    color: #6B7280 !important;
+    -webkit-text-fill-color: #6B7280 !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:hover,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:focus,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #1F2937 inset !important;
+    box-shadow: 0 0 0 1000px #1F2937 inset !important;
+    color: #F9FAFB !important;
+    -webkit-text-fill-color: #F9FAFB !important;
+    background-color: #1F2937 !important;
+  }
+}
+
+/* 防御性机制：确保任何情况下都有足够的对比度 */
+/* 如果检测到文字颜色和背景色对比度不足，强制使用安全颜色 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+textarea,
+select {
+  /* 强制文字颜色优先级 */
+  color: #111827 !important;
+  /* 强制背景颜色 */
+  background-color: #FFFFFF !important;
+  /* 使用 !important 确保覆盖所有可能的样式冲突 */
+  -webkit-text-fill-color: #111827 !important;
+}
+
+/* 确保 form-input 类也遵循全局规则 */
+.form-input {
+  color: #111827 !important;
+  background-color: #FFFFFF !important;
+  -webkit-text-fill-color: #111827 !important;
+}
+
+.form-input:focus,
+.form-input:focus-visible,
+.form-input:active {
+  color: #111827 !important;
+  background-color: #FFFFFF !important;
+  -webkit-text-fill-color: #111827 !important;
+}
+
+.form-input::placeholder {
+  color: #9CA3AF !important;
+  -webkit-text-fill-color: #9CA3AF !important;
+  opacity: 1 !important;
 }
 

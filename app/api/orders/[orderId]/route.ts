@@ -142,16 +142,16 @@ export async function GET(
       )
     }
 
-    // 9. 查询订单商品列表
+    // 9. 查询订单商品列表（包含display_snapshot，统一SKU抽象）
+    // 不再查询products表，完全依赖display_snapshot
     const { data: orderItems, error: itemsError } = await supabase
       .from('order_items')
-      .select('id, product_id, quantity, price_each, subtotal')
+      .select('id, product_id, quantity, price_each, subtotal, display_snapshot')
       .eq('order_id', orderId)
       .order('id', { ascending: true })
 
-    if (itemsError) {
+    if (itemsError || !orderItems) {
       console.error('[GET /api/orders/[orderId]] ERROR: 查询订单商品失败', itemsError)
-      // 即使查询商品失败，仍然返回订单基本信息
       return NextResponse.json(
         {
           success: false,
@@ -161,7 +161,61 @@ export async function GET(
       )
     }
 
-    // 10. 组装并返回完整的订单数据
+    // 10. 如果订单项为空，直接返回空数组
+    if (orderItems.length === 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          order: {
+            id: orderData.id,
+            user_id: orderData.user_id,
+            status: orderData.status,
+            total_amount: orderData.total_amount,
+            created_at: orderData.created_at,
+            shipping_name: orderData.shipping_name,
+            shipping_phone: orderData.shipping_phone,
+            shipping_address: orderData.shipping_address,
+            items: []
+          }
+        },
+        { status: 200 }
+      )
+    }
+
+    // 11. 组合订单项信息，优先使用display_snapshot（统一SKU抽象）
+    // 不再查询products表，所有展示信息都来自display_snapshot
+    const transformedItems = orderItems.map((item: any) => {
+      // 优先使用display_snapshot（如果存在且有效）
+      const displaySnapshot = item.display_snapshot
+      
+      // 如果display_snapshot存在且有效，使用它
+      // 否则显示提示信息（历史快照缺失）
+      const display = displaySnapshot && displaySnapshot.name
+        ? {
+            name: displaySnapshot.name,
+            image_url: displaySnapshot.image_url || null,
+            specs: displaySnapshot.specs || null,
+            source_label: displaySnapshot.source_label || null
+          }
+        : {
+            name: '商品信息不可用（历史快照缺失）',
+            image_url: null,
+            specs: null,
+            source_label: null
+          }
+      
+      return {
+        id: item.id,
+        product_id: item.product_id,
+        quantity: item.quantity,
+        price_each: item.price_each,
+        subtotal: item.subtotal,
+        display_snapshot: display,  // 优先返回display_snapshot（统一SKU抽象）
+        product: null  // 不再查询products表，product字段设为null
+      }
+    })
+
+    // 11. 组装并返回完整的订单数据
     // 注意：保持数据库字段命名（snake_case），前端负责转换为 camelCase
     return NextResponse.json(
       {
@@ -175,7 +229,7 @@ export async function GET(
           shipping_name: orderData.shipping_name,
           shipping_phone: orderData.shipping_phone,
           shipping_address: orderData.shipping_address,
-          items: orderItems || []
+          items: transformedItems
         }
       },
       { status: 200 }

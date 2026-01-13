@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getProducts, Product, GetProductsResult, deleteProduct } from '@/lib/supabase/products'
 import { supabase } from '@/lib/supabaseClient'
+import { getDerivedStatus, getDerivedStatusText, getDerivedStatusColor, type DerivedStatus } from '@/utils/productAvailability'
 
 export default function AdminProductsPage() {
   const router = useRouter()
@@ -21,6 +22,7 @@ export default function AdminProductsPage() {
   const [searchQuery, setSearchQuery] = useState('') // 实际用于查询的状态
   const [currentPage, setCurrentPage] = useState(1)
   const [deletingId, setDeletingId] = useState<string | null>(null) // 正在删除的商品 ID
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null) // 正在更新状态的商品 ID
   const [categoryMap, setCategoryMap] = useState<Map<string, string>>(new Map()) // 分类映射表
 
   // 处理返回按钮
@@ -137,6 +139,68 @@ export default function AdminProductsPage() {
     if (currentPage < result.totalPages) {
       setCurrentPage(currentPage + 1)
     }
+  }
+
+  // 处理状态切换（上架/下架）
+  const handleToggleStatus = async (product: Product) => {
+    try {
+      setUpdatingStatusId(product.id)
+      setError(null)
+
+      // 获取当前用户的 session
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) {
+        throw new Error('请先登录')
+      }
+
+      // 切换状态：on_shelf ↔ off_shelf
+      // 状态切换逻辑：ON_SALE <-> OFF_SALE
+      const newStatus = product.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE'
+
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          status: newStatus,
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || '更新状态失败')
+      }
+
+      // 重新加载当前页数据
+      const data = await getProducts({
+        page: currentPage,
+        pageSize: 10,
+        search: searchQuery || undefined,
+      })
+      setResult(data)
+    } catch (err: any) {
+      console.error('更新状态失败:', err)
+      setError(err.message || '更新状态失败，请稍后重试')
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
+
+  // 获取派生状态（P0修复：统一状态模型，唯一计算来源）
+  const getDerivedStatusForProduct = (product: Product & { derived_status?: DerivedStatus }): DerivedStatus => {
+    // 优先使用API返回的derived_status（如果存在）
+    if (product.derived_status) {
+      return product.derived_status
+    }
+    // 如果没有，则计算
+    return getDerivedStatus({
+      status: product.status,
+      stock: product.stock,
+      scheduled_at: (product as any).scheduled_at || null
+    })
   }
 
   // 处理删除商品
@@ -356,19 +420,21 @@ export default function AdminProductsPage() {
                         <div className="text-sm text-primary">{product.stock ?? 0}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {product.status === 'active' ? (
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                            上架
-                          </span>
-                        ) : product.status === 'hidden' ? (
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                            隐藏
-                          </span>
-                        ) : (
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                            禁用
-                          </span>
-                        )}
+                        {/* P0修复：状态列使用derived_status（统一状态模型，唯一计算来源） */}
+                        {(() => {
+                          const derivedStatus = getDerivedStatusForProduct(product)
+                          return (
+                            <button
+                              onClick={() => handleToggleStatus(product)}
+                              disabled={updatingStatusId === product.id}
+                              className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${getDerivedStatusColor(derivedStatus)} ${
+                                updatingStatusId === product.id ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                              }`}
+                            >
+                              {updatingStatusId === product.id ? '更新中...' : getDerivedStatusText(derivedStatus, (product as any).scheduled_at)}
+                            </button>
+                          )
+                        })()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-4">

@@ -5,6 +5,7 @@
 // 不允许 JOIN products，不允许读旧表
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,9 +15,9 @@ export async function GET(request: NextRequest) {
       { auth: { persistSession: false } }
     )
 
-    // 查询所有启用的超级特惠商品（必须从 super_deal_products 表读取）
-    // 条件：is_active = true AND stock > 0
-    // 不限制 deal_type，不 limit，不 slice
+    // 查询所有上架的超级特惠商品（必须从 super_deal_products 表读取）
+    // P0修复：使用 status = 'on_shelf' 过滤（统一为"上架/下架"语义）
+    // 注意：库存为0的商品仍可显示（由前端控制是否可购买），只过滤下架商品
     const { data, error } = await supabase
       .from('super_deal_products')
       .select(`
@@ -28,11 +29,10 @@ export async function GET(request: NextRequest) {
         deal_price,
         discount_percent,
         stock,
-        is_active,
+        status,
         order_index
       `)
-      .eq('is_active', true)
-      .gt('stock', 0)
+      .eq('status', 'on_shelf')
       .order('order_index', { ascending: true })
 
     // 详细记录查询结果（调试用）
@@ -99,7 +99,12 @@ export async function GET(request: NextRequest) {
         deal_price: finalDealPrice ? Number(finalDealPrice) : null,
         discount_percent: displayDiscountPercent,
         display_discount_percent: displayDiscountPercent || 0,
-        stock: item.stock || 0,
+        stock: Number(item.stock) || 0,  // P0修复：统一转换为数字（超级特惠模块）
+        status: item.status || 'off_shelf',  // 确保status字段存在
+        derived_status: getDerivedStatus({
+          status: item.status || 'off_shelf',
+          stock: Number(item.stock) || 0  // P0修复：统一转换为数字
+        }),
         order_index: item.order_index || 0,
       }
     })
