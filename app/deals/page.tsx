@@ -13,9 +13,10 @@ interface DealProduct {
   currentPrice: number
   badge?: string
   link: string
-  stock?: number  // P0修复：库存数量
-  status?: string  // P0修复：商品状态
-  derived_status?: 'on_shelf' | 'sold_out' | 'off_shelf'  // P0修复：统一状态模型，唯一计算来源
+  stock?: number  // 库存数量
+  status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
+  scheduled_at?: string | null  // 定时上架时间（仅当status=SCHEDULED时使用）
+  derived_status?: 'ON_SALE' | 'SOLD_OUT' | 'OFF_SALE' | 'SCHEDULED'  // 统一状态模型，唯一计算来源
 }
 
 type SectionType = 'today' | 'hot' | 'new' | 'super' | 'all'
@@ -114,14 +115,9 @@ function DealsContent() {
           case 'super':
             apiUrl = '/api/deals'
             dataTransformer = (data: any[]) => {
-              // P0修复：只处理derived_status != 'off_shelf'的商品（超级特惠模块独立规则）
+              // 使用新的状态值：API 已经过滤了 OFF_SALE，这里直接使用所有返回的商品
+              // API 返回：ON_SALE, SOLD_OUT, SCHEDULED（已排除 OFF_SALE）
               return data
-                .filter((item: any) => {
-                  const derivedStatus = item.derived_status || 
-                    (item.status === 'off_shelf' ? 'off_shelf' : 
-                     (item.status === 'on_shelf' && (item.stock || 0) <= 0 ? 'sold_out' : 'on_shelf'))
-                  return derivedStatus !== 'off_shelf'
-                })
                 .map((item: any) => {
                   const finalDealPrice = item.deal_price || 
                     (item.discount_percent 
@@ -141,11 +137,10 @@ function DealsContent() {
                     currentPrice: finalDealPrice,
                     badge,
                     link: `/deals/${item.id}`,
-                    stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
-                    status: item.status || 'off_shelf',  // P0修复：传递商品状态
-                    derived_status: item.derived_status || 
-                      (item.status === 'off_shelf' ? 'off_shelf' : 
-                       (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf')),  // P0修复：确保derived_status存在
+                    stock: Number(item.stock) || 0,  // 统一转换为数字
+                    status: item.status || 'OFF_SALE',  // 使用新的状态值
+                    scheduled_at: item.scheduled_at || null,  // 定时上架时间
+                    derived_status: item.derived_status || 'OFF_SALE',  // 使用API返回的derived_status
                   }
                 })
             }
@@ -231,11 +226,9 @@ function DealsContent() {
           if (superData.data && Array.isArray(superData.data)) {
             superData.data
               .filter((item: any) => {
-                // P0修复：只处理derived_status != 'off_shelf'的商品（超级特惠模块独立规则）
-                const derivedStatus = item.derived_status || 
-                  (item.status === 'off_shelf' ? 'off_shelf' : 
-                   (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf'))
-                return derivedStatus !== 'off_shelf'
+                // 使用新的状态值：只处理非 OFF_SALE 的商品（ON_SALE, SOLD_OUT, SCHEDULED）
+                const status = item.status || 'OFF_SALE'
+                return status !== 'OFF_SALE'
               })
               .forEach((item: any) => {
                 const finalDealPrice = item.deal_price || 
@@ -256,11 +249,10 @@ function DealsContent() {
                   currentPrice: finalDealPrice,
                   badge,
                   link: `/deals/${item.id}`,
-                  stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
-                  status: item.status || 'off_shelf',  // P0修复：传递商品状态
-                  derived_status: item.derived_status || 
-                    (item.status === 'off_shelf' ? 'off_shelf' : 
-                     (item.status === 'on_shelf' && (Number(item.stock) || 0) <= 0 ? 'sold_out' : 'on_shelf')),  // P0修复：确保derived_status存在
+                  stock: Number(item.stock) || 0,  // 统一转换为数字
+                  status: item.status || 'OFF_SALE',  // 使用新的状态值
+                  scheduled_at: item.scheduled_at || null,  // 定时上架时间
+                  derived_status: item.derived_status || 'OFF_SALE',  // 使用API返回的derived_status
                 })
               })
           }
@@ -424,6 +416,7 @@ function DealsContent() {
                     dealMode={true}
                     stock={product.stock}
                     status={product.status}
+                    scheduled_at={product.scheduled_at}
                     derived_status={product.derived_status}
                   />
                 ))}

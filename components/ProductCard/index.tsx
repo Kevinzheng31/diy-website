@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { formatPriceUSD } from '@/utils/price'
-import { getDerivedStatus, isProductAvailable } from '@/utils/productAvailability'
+import { getDerivedStatus, isProductAvailable, getDerivedStatusText } from '@/utils/productAvailability'
 
 interface ProductCardProps {
   id: string | number  // 支持字符串（UUID）和数字 ID
@@ -54,8 +54,10 @@ export default function ProductCard({
   const currentDerivedStatus = derived_status || getDerivedStatus({ status, stock, scheduled_at })
   const isAvailable = isProductAvailable({ status, stock, derived_status: currentDerivedStatus, scheduled_at })
   
-  // 判断是否为定时上架状态
+  // 明确区分 4 种状态
   const isScheduled = currentDerivedStatus === 'SCHEDULED'
+  const isSoldOut = currentDerivedStatus === 'SOLD_OUT'
+  const isOffSale = currentDerivedStatus === 'OFF_SALE'
 
   // Toast 自动消失
   useEffect(() => {
@@ -165,17 +167,52 @@ export default function ProductCard({
         </div>
       )}
 
+      {/* SCHEDULED 状态提示 */}
+      {isScheduled && scheduled_at && (
+        <div className="mb-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg">
+          <p className="text-xs text-blue-700 font-medium">
+            {getDerivedStatusText('SCHEDULED', scheduled_at)}
+          </p>
+        </div>
+      )}
+
+      {/* SOLD_OUT 状态提示 */}
+      {isSoldOut && (
+        <div className="mb-2 px-3 py-2 bg-orange-50 border border-orange-200 rounded-lg">
+          <p className="text-xs text-orange-700 font-medium">
+            商品已售空
+          </p>
+        </div>
+      )}
+
+      {/* OFF_SALE 状态提示（虽然 API 已过滤，但为了完整性保留） */}
+      {isOffSale && (
+        <div className="mb-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-xs text-gray-700 font-medium">
+            商品已下架
+          </p>
+        </div>
+      )}
+
       {/* 加入购物车按钮 - 根据状态禁用 */}
       <button
         onClick={handleAddToCart}
-        disabled={!isAvailable || isScheduled}
+        disabled={!isAvailable || isScheduled || isSoldOut || isOffSale}
         className={`w-full px-4 py-2 rounded-lg font-semibold transition-colors text-sm relative ${
-          isAvailable && !isScheduled
+          isAvailable && !isScheduled && !isSoldOut && !isOffSale
             ? 'bg-orange-500 text-white hover:bg-orange-600 cursor-pointer'
             : 'bg-gray-300 text-gray-500 cursor-not-allowed'
         }`}
       >
-        {isScheduled ? '定时上架中' : (isAvailable ? '加入购物车' : '暂时缺货')}
+        {isScheduled 
+          ? '即将上架' 
+          : isSoldOut 
+            ? '已售空' 
+            : isOffSale 
+              ? '已下架' 
+              : isAvailable 
+                ? '加入购物车' 
+                : '暂时缺货'}
         {/* Toast 提示 */}
         {showToast && (
           <div className="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-3 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap animate-fade-in z-10">

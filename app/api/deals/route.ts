@@ -9,14 +9,23 @@ import { getDerivedStatus } from '@/utils/productAvailability'
 
 export async function GET(request: NextRequest) {
   try {
+    const supabaseAnonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_ANON_KEY
+
+    if (!supabaseAnonKey) {
+      console.error('[Deals API] Missing Supabase anon key')
+      return NextResponse.json({ data: [], error: 'Server config error' })
+    }
+
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      supabaseAnonKey,
       { auth: { persistSession: false } }
     )
 
     // 查询所有上架的超级特惠商品（必须从 super_deal_products 表读取）
-    // P0修复：使用 status = 'on_shelf' 过滤（统一为"上架/下架"语义）
+    // 使用新的状态值：ON_SALE, SOLD_OUT, SCHEDULED（排除 OFF_SALE）
     // 注意：库存为0的商品仍可显示（由前端控制是否可购买），只过滤下架商品
     const { data, error } = await supabase
       .from('super_deal_products')
@@ -30,9 +39,10 @@ export async function GET(request: NextRequest) {
         discount_percent,
         stock,
         status,
+        scheduled_at,
         order_index
       `)
-      .eq('status', 'on_shelf')
+      .neq('status', 'OFF_SALE')  // 只返回非下架商品（ON_SALE, SOLD_OUT, SCHEDULED）
       .order('order_index', { ascending: true })
 
     // 详细记录查询结果（调试用）
@@ -100,10 +110,12 @@ export async function GET(request: NextRequest) {
         discount_percent: displayDiscountPercent,
         display_discount_percent: displayDiscountPercent || 0,
         stock: Number(item.stock) || 0,  // P0修复：统一转换为数字（超级特惠模块）
-        status: item.status || 'off_shelf',  // 确保status字段存在
+        status: item.status || 'OFF_SALE',  // 确保status字段存在，使用新的状态值
+        scheduled_at: item.scheduled_at || null,  // 定时上架时间
         derived_status: getDerivedStatus({
-          status: item.status || 'off_shelf',
-          stock: Number(item.stock) || 0  // P0修复：统一转换为数字
+          status: item.status || 'OFF_SALE',
+          stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
+          scheduled_at: item.scheduled_at || null
         }),
         order_index: item.order_index || 0,
       }

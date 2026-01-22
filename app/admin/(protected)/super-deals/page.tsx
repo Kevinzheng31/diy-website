@@ -46,6 +46,8 @@ export default function SuperDealsPage() {
   const [updatingItems, setUpdatingItems] = useState<Set<string>>(new Set())
   const [uploading, setUploading] = useState(false)
   const [activeTab, setActiveTab] = useState<'all' | 'used' | 'like_new' | 'new_deal'>('all')
+  const [editingStatusItems, setEditingStatusItems] = useState<Set<string>>(new Set())  // 正在编辑状态的商品ID
+  const [scheduledAtValues, setScheduledAtValues] = useState<Record<string, string>>({})  // 每个商品的scheduled_at值
   const { showToast } = useToast()
 
   // 表单数据
@@ -355,8 +357,8 @@ export default function SuperDealsPage() {
     })
   }
 
-  // 快速切换上架/下架状态（P0修复：统一为"上架/下架"语义）
-  const handleToggleStatus = async (deal: SuperDealProduct) => {
+  // 快速切换状态（支持 4 种状态：ON_SALE, OFF_SALE, SOLD_OUT, SCHEDULED）
+  const handleStatusChange = async (deal: SuperDealProduct, newStatus: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED', scheduledAt?: string | null) => {
     try {
       setUpdatingItems(prev => new Set(prev).add(deal.id))
 
@@ -365,9 +367,22 @@ export default function SuperDealsPage() {
         throw new Error('请先登录')
       }
 
-      // 切换状态：ON_SALE ↔ OFF_SALE
-      const currentStatus = deal.status || 'OFF_SALE'
-      const newStatus = currentStatus === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE'
+      // 如果状态是SCHEDULED，必须提供scheduled_at
+      if (newStatus === 'SCHEDULED' && !scheduledAt) {
+        showToast('定时上架必须填写上架时间', 'error')
+        return
+      }
+
+      const payload: any = {
+        status: newStatus,
+      }
+
+      // 只有SCHEDULED状态才设置scheduled_at
+      if (newStatus === 'SCHEDULED') {
+        payload.scheduled_at = scheduledAt ? new Date(scheduledAt).toISOString() : null
+      } else {
+        payload.scheduled_at = null
+      }
 
       const response = await fetch(`/api/admin/deals/${deal.id}`, {
         method: 'PATCH',
@@ -375,9 +390,7 @@ export default function SuperDealsPage() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({
-          status: newStatus,
-        }),
+        body: JSON.stringify(payload),
       })
 
       const result = await response.json()
@@ -642,19 +655,116 @@ export default function SuperDealsPage() {
                         {deal.stock}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {/* P0修复：状态列使用derived_status（统一状态模型，唯一计算来源） */}
+                        {/* 状态下拉选择器（支持 4 种状态） */}
                         {(() => {
                           const derivedStatus = getDerivedStatusForDeal(deal)
+                          const isUpdating = updatingItems.has(deal.id)
+                          const isEditingStatus = editingStatusItems.has(deal.id)
+                          const localScheduledAt = scheduledAtValues[deal.id] || (deal.scheduled_at ? new Date(deal.scheduled_at).toISOString().slice(0, 16) : '')
+
                           return (
-                            <button
-                              onClick={() => handleToggleStatus(deal)}
-                              disabled={isUpdating}
-                              className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${getDerivedStatusColor(derivedStatus)} ${
-                                isUpdating ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                              }`}
-                            >
-                              {isUpdating ? '更新中...' : getDerivedStatusText(derivedStatus, deal.scheduled_at)}
-                            </button>
+                            <div className="flex flex-col gap-2 min-w-[200px]">
+                              <select
+                                value={deal.status}
+                                onChange={(e) => {
+                                  const newStatus = e.target.value as 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'
+                                  if (newStatus === 'SCHEDULED') {
+                                    // 显示日期时间选择器
+                                    setEditingStatusItems(prev => new Set(prev).add(deal.id))
+                                    // 如果没有scheduled_at，设置默认值为1小时后
+                                    if (!scheduledAtValues[deal.id] && !deal.scheduled_at) {
+                                      const defaultTime = new Date()
+                                      defaultTime.setHours(defaultTime.getHours() + 1)
+                                      setScheduledAtValues(prev => ({
+                                        ...prev,
+                                        [deal.id]: defaultTime.toISOString().slice(0, 16)
+                                      }))
+                                    } else if (deal.scheduled_at && !scheduledAtValues[deal.id]) {
+                                      setScheduledAtValues(prev => ({
+                                        ...prev,
+                                        [deal.id]: new Date(deal.scheduled_at!).toISOString().slice(0, 16)
+                                      }))
+                                    }
+                                  } else {
+                                    // 非SCHEDULED状态，直接更新
+                                    setEditingStatusItems(prev => {
+                                      const next = new Set(prev)
+                                      next.delete(deal.id)
+                                      return next
+                                    })
+                                    handleStatusChange(deal, newStatus)
+                                  }
+                                }}
+                                disabled={isUpdating}
+                                className={`px-3 py-1 text-xs font-semibold rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                  isUpdating ? 'opacity-50 cursor-not-allowed bg-gray-100' : 'cursor-pointer'
+                                }`}
+                              >
+                                <option value="ON_SALE">上架</option>
+                                <option value="OFF_SALE">下架</option>
+                                <option value="SOLD_OUT">售空</option>
+                                <option value="SCHEDULED">定时上架</option>
+                              </select>
+                              {isEditingStatus && (
+                                <div className="flex flex-col gap-1">
+                                  <input
+                                    type="datetime-local"
+                                    value={localScheduledAt}
+                                    onChange={(e) => {
+                                      setScheduledAtValues(prev => ({
+                                        ...prev,
+                                        [deal.id]: e.target.value
+                                      }))
+                                    }}
+                                    min={new Date().toISOString().slice(0, 16)}
+                                    className="px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  />
+                                  <div className="flex gap-1">
+                                    <button
+                                      onClick={() => {
+                                        if (localScheduledAt) {
+                                          handleStatusChange(deal, 'SCHEDULED', localScheduledAt)
+                                          setEditingStatusItems(prev => {
+                                            const next = new Set(prev)
+                                            next.delete(deal.id)
+                                            return next
+                                          })
+                                        } else {
+                                          showToast('请先选择上架时间', 'error')
+                                        }
+                                      }}
+                                      disabled={isUpdating || !localScheduledAt}
+                                      className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                      确认
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        setEditingStatusItems(prev => {
+                                          const next = new Set(prev)
+                                          next.delete(deal.id)
+                                          return next
+                                        })
+                                        setScheduledAtValues(prev => {
+                                          const next = { ...prev }
+                                          delete next[deal.id]
+                                          return next
+                                        })
+                                      }}
+                                      className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+                                    >
+                                      取消
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                              {/* 显示当前状态文本（仅当不是编辑状态时） */}
+                              {!isEditingStatus && (
+                                <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getDerivedStatusColor(derivedStatus)}`}>
+                                  {getDerivedStatusText(derivedStatus, deal.scheduled_at)}
+                                </span>
+                              )}
+                            </div>
                           )
                         })()}
                       </td>

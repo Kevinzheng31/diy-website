@@ -294,28 +294,49 @@ CREATE TRIGGER trigger_auto_update_super_deal_status
 CREATE OR REPLACE FUNCTION process_scheduled_products()
 RETURNS TABLE(updated_count INTEGER) AS $$
 DECLARE
-  updated_rows INTEGER;
+  updated_rows INTEGER := 0;
+  products_updated INTEGER;
+  deals_updated INTEGER;
 BEGIN
-  -- 将到期的SCHEDULED商品转为ON_SALE
+  -- 只处理 status='SCHEDULED' AND scheduled_at <= now() 的商品
+  -- 转换后：
+  --   - stock > 0 → ON_SALE
+  --   - stock <= 0 → SOLD_OUT
+  -- 转换后清空 scheduled_at
+  
+  -- 处理 products 表
   UPDATE products
-  SET status = 'ON_SALE', scheduled_at = NULL
+  SET 
+    status = CASE 
+      WHEN stock > 0 THEN 'ON_SALE'
+      ELSE 'SOLD_OUT'
+    END,
+    scheduled_at = NULL
   WHERE status = 'SCHEDULED'
     AND scheduled_at IS NOT NULL
     AND scheduled_at <= NOW();
   
-  GET DIAGNOSTICS updated_rows = ROW_COUNT;
+  GET DIAGNOSTICS products_updated = ROW_COUNT;
+  updated_rows := updated_rows + products_updated;
   
-  -- 同样处理 super_deal_products
+  -- 同样处理 super_deal_products 表
   UPDATE super_deal_products
-  SET status = 'ON_SALE', scheduled_at = NULL
+  SET 
+    status = CASE 
+      WHEN stock > 0 THEN 'ON_SALE'
+      ELSE 'SOLD_OUT'
+    END,
+    scheduled_at = NULL
   WHERE status = 'SCHEDULED'
     AND scheduled_at IS NOT NULL
     AND scheduled_at <= NOW();
   
-  GET DIAGNOSTICS updated_rows = updated_rows + ROW_COUNT;
+  GET DIAGNOSTICS deals_updated = ROW_COUNT;
+  updated_rows := updated_rows + deals_updated;
   
   RETURN QUERY SELECT updated_rows;
 END;
 $$ LANGUAGE plpgsql;
 
-COMMENT ON FUNCTION process_scheduled_products() IS '处理到期的定时上架商品，将SCHEDULED状态转为ON_SALE';
+COMMENT ON FUNCTION process_scheduled_products() IS 
+'处理到期的定时上架商品：将SCHEDULED状态转为ON_SALE（stock>0）或SOLD_OUT（stock<=0），并清空scheduled_at。只处理scheduled_at<=now()的商品。';
