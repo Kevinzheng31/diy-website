@@ -325,11 +325,12 @@ function ProductsContent() {
   }, [currentParams, router])
 
   // 判断是否有活跃筛选
-  const hasActiveFilters = 
+  const hasActiveFilters = Boolean(
     currentParams.domain ||
-    currentParams.categories.length > 0 || 
-    currentParams.minPrice || 
+    currentParams.categories.length > 0 ||
+    currentParams.minPrice ||
     currentParams.maxPrice
+  )
 
   const getCategoryName = (slug: string): string => {
     for (const g of navGroups) {

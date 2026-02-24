@@ -86,7 +86,7 @@ function CheckoutContent() {
   // 普通模式：直接使用CartItem结构
   const checkoutItems: Array<{
     cartItem: CartItem
-    partType?: string
+    partType?: Parameters<typeof getPartTypeName>[0]
   }> = isBuildMode
     ? (() => {
         // build模式暂不支持统一SKU抽象，保持原有逻辑
@@ -111,6 +111,7 @@ function CheckoutContent() {
             sku_id: item.part!.id,
             quantity: 1,
             price_each: item.part!.price,
+            selected: true,
             display: {
               name: item.part!.name,
               image_url: item.part!.image,
@@ -336,11 +337,13 @@ function CheckoutContent() {
           display_snapshot: item.display  // 添加display快照（必须存在且display.name非空）
         }))
         .filter((item): item is { product_id: string; quantity: number; price_each: number; display_snapshot: any } => 
-          item !== null && 
-          item.display_snapshot && 
-          item.display_snapshot.name && 
-          typeof item.display_snapshot.name === 'string' && 
-          item.display_snapshot.name.trim() !== ''
+          Boolean(
+            item !== null &&
+            item.display_snapshot &&
+            item.display_snapshot.name &&
+            typeof item.display_snapshot.name === 'string' &&
+            item.display_snapshot.name.trim() !== ''
+          )
         )
 
       // 如果过滤后没有商品（说明只有 build 或 customBuild），提示用户

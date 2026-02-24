@@ -34,7 +34,6 @@ export default function HomeSectionHero({ enabled = true, className }: HomeSecti
   const abortControllerRef = useRef<AbortController | null>(null)
 
   // 如果模块被禁用，不渲染
-  if (!enabled) return null
 
   useEffect(() => {
     setIsHydrated(true)
@@ -42,6 +41,7 @@ export default function HomeSectionHero({ enabled = true, className }: HomeSecti
 
   // 从 API 加载轮播数据
   useEffect(() => {
+    if (!enabled) return
     isMountedRef.current = true
 
     async function loadBanners() {
@@ -117,20 +117,22 @@ export default function HomeSectionHero({ enabled = true, className }: HomeSecti
         abortControllerRef.current.abort()
       }
     }
-  }, [isHydrated])
+  }, [enabled, isHydrated])
 
   // 同步 currentIndex
   useEffect(() => {
+    if (!enabled) return
     if (state === 'ready' && banners.length > 0) {
       const safeIndex = Math.max(0, Math.min(currentIndex, banners.length - 1))
       if (safeIndex !== currentIndex) {
         setCurrentIndex(safeIndex)
       }
     }
-  }, [banners.length, state, currentIndex])
+  }, [enabled, banners.length, state, currentIndex])
 
   // 自动轮播
   useEffect(() => {
+    if (!enabled) return
     if (state !== 'ready' || isPaused || banners.length <= 1) return
 
     const timer = setInterval(() => {
@@ -142,7 +144,7 @@ export default function HomeSectionHero({ enabled = true, className }: HomeSecti
     }, 5000)
 
     return () => clearInterval(timer)
-  }, [isPaused, banners.length, state])
+  }, [enabled, isPaused, banners.length, state])
 
   const goToSlide = (index: number) => {
     if (state !== 'ready' || banners.length === 0) return
@@ -158,6 +160,8 @@ export default function HomeSectionHero({ enabled = true, className }: HomeSecti
     if (state !== 'ready' || banners.length === 0) return
     setCurrentIndex((prev) => (prev + 1) % banners.length)
   }
+
+  if (!enabled) return null
 
   // 加载骨架屏
   if (state === 'loading' || !isHydrated) {

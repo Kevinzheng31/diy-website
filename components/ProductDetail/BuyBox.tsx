@@ -19,8 +19,8 @@ interface BuyBoxProps {
   skuType?: 'product' | 'super_deal'
   specs?: any
   imageUrl?: string
-  status?: 'ON_SALE' | 'OFF_SALE'
-  derived_status?: 'ON_SALE' | 'OFF_SALE'
+  status?: 'ON_SALE' | 'OFF_SALE' | 'active' | 'SOLD_OUT' | 'SCHEDULED' | string
+  derived_status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'
   /** 今日特价时传入，用于「省 X」展示，且禁止为负 */
   savedAmount?: number
   /** 加入购物车时的来源标签，如「今日特价」 */

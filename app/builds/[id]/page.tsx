@@ -131,7 +131,7 @@ export default function BuildDetailPage() {
         // 构建 display 快照
         const display = {
           name: build.title,
-          image_url: build.cover_image,
+          image_url: build.cover_image || undefined,
           specs: {
             cpu: spec.cpu,
             gpu: spec.gpu,
@@ -159,7 +159,7 @@ export default function BuildDetailPage() {
 
         const display = {
           name: build.title,
-          image_url: build.cover_image,
+          image_url: build.cover_image || undefined,
           specs: {
             cpu: spec.cpu,
             gpu: spec.gpu,

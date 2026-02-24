@@ -118,8 +118,8 @@ export default function FeaturedProducts() {
                       id={product.id}
                       name={product.name}
                       image={product.image_url || PLACEHOLDER_IMAGE}
-                      originalPrice={deal.original_price}
-                      currentPrice={deal.deal_price}
+                      originalPrice={deal.original_price ?? 0}
+                      currentPrice={deal.deal_price ?? 0}
                       badge="特价"
                       link={`/products/${product.id}`}
                       stock={product.stock || 0}

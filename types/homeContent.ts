@@ -23,14 +23,17 @@ export interface Banner {
 export interface FeaturedDeal {
   id: string
   product_id: string
-  original_price: number
-  deal_price: number
-  discount_percent: number
-  saved_amount: number
-  sort_order: number
+  original_price?: number | null
+  deal_price?: number | null
+  discount_percent?: number | null
+  saved_amount?: number | null
+  sort_order?: number
+  order_index?: number
   is_active: boolean
-  start_at: string
+  start_at?: string | null
   end_at?: string | null
+  start_time?: string | null
+  end_time?: string | null
   created_at: string
   updated_at: string
   // JOIN products 表后的字段
@@ -38,6 +41,8 @@ export interface FeaturedDeal {
     id: string
     name: string
     image_url?: string | null
+    price_current?: number | null
+    price_original?: number | null
     status?: string
     stock?: number
   }
@@ -59,6 +64,8 @@ export interface BestSeller {
     image_url?: string | null
     price_current?: number | null
     price_original?: number | null
+    status?: string
+    stock?: number
   }
 }
 
@@ -78,6 +85,8 @@ export interface NewProduct {
     image_url?: string | null
     price_current?: number | null
     price_original?: number | null
+    status?: string
+    stock?: number
   }
 }
 
@@ -131,12 +140,16 @@ export interface UpdateBannerInput extends Partial<CreateBannerInput> {
  */
 export interface CreateFeaturedDealInput {
   product_id: string
-  original_price: number
-  deal_price: number
+  original_price?: number
+  deal_price?: number
+  discount_percent?: number
   sort_order?: number
+  order_index?: number
   is_active?: boolean
-  start_at: string
+  start_at?: string
   end_at?: string | null
+  start_time?: string
+  end_time?: string
 }
 
 export interface UpdateFeaturedDealInput extends Partial<CreateFeaturedDealInput> {

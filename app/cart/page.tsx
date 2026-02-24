@@ -88,8 +88,7 @@ export default function CartPage() {
 
   // 使用CartItem的display快照展示商品信息（统一SKU抽象）
   // 重要：不再查询任何假数据，所有展示信息都在CartItem.display快照中
-  const cartItemsWithDisplay = items
-    .map((cartItem) => {
+  const mappedCartItemsRaw = items.map((cartItem) => {
       // 检查是否是推荐整机配置 - 完全使用 display 快照
       if (cartItem.sku_type === 'build' && isBuildCartId(cartItem.sku_id)) {
         return { 
@@ -131,11 +130,8 @@ export default function CartPage() {
         selected: cartItem.selected !== undefined ? cartItem.selected : true
       }
     })
-    .filter((item): item is (
-      | { type: 'product'; sku_type: string; sku_id: string | number; quantity: number; price_each: number; original_price?: number; display: any; originalCartItemId: string | number; selected: boolean }
-      | { type: 'build'; cartId: string; quantity: number; price_each: number; display: any; originalCartItemId: string | number; selected: boolean }
-      | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number; selected: boolean }
-    ) => {
+
+  const cartItemsWithDisplay = mappedCartItemsRaw.filter((item): item is Exclude<(typeof mappedCartItemsRaw)[number], null> => {
       // 验证价格快照（必须 > 0 且为有效数字）
       if (!item || !item.price_each || item.price_each <= 0 || !Number.isFinite(item.price_each)) {
         console.error('[Cart] Invalid price_each in cart item, filtering out:', item)

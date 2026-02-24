@@ -84,8 +84,13 @@ export async function getTodayDeals(
 
   const rows = allData ?? []
 
+  const getDealProduct = (deal: any) => Array.isArray(deal.product) ? deal.product[0] : deal.product
+
   // 1. 只保留有 product 的记录
-  let filtered = rows.filter((deal: any) => deal.product && deal.product.id)
+  let filtered = rows.filter((deal: any) => {
+    const product = getDealProduct(deal)
+    return Boolean(product && product.id)
+  })
 
   // 2. end_at IS NULL OR end_at >= now（统一用 UTC）
   filtered = filtered.filter((deal: any) => {
@@ -96,7 +101,9 @@ export async function getTodayDeals(
   // 3. 同 product_id 去重，保留 sort_order 最小的一条
   const byProduct = new Map<string, any>()
   for (const d of filtered) {
-    const pid = (d.product as { id: string }).id
+    const product = getDealProduct(d)
+    const pid = product?.id
+    if (!pid) continue
     const cur = byProduct.get(pid)
     if (!cur || (d.sort_order != null && (cur.sort_order == null || d.sort_order < cur.sort_order))) {
       byProduct.set(pid, d)
@@ -126,6 +133,6 @@ export async function getTodayDeals(
     is_active: deal.is_active ?? true,
     start_at: deal.start_at,
     end_at: deal.end_at ?? null,
-    product: deal.product,
+    product: getDealProduct(deal),
   }))
 }

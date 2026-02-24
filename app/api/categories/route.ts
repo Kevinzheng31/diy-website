@@ -182,9 +182,18 @@ export async function GET(request: NextRequest) {
 
     if (grouped) {
       const groupedData: CategoriesByDomain = {
-        part: processedData.filter(c => c.domain === 'part' || c.domain === 'parts'),
-        build: processedData.filter(c => c.domain === 'build' || c.domain === 'builds'),
-        peripheral: processedData.filter(c => c.domain === 'peripheral' || c.domain === 'peripherals'),
+        part: processedData.filter(c => {
+          const domain = String(c.domain || '')
+          return domain === 'part' || domain === 'parts'
+        }),
+        build: processedData.filter(c => {
+          const domain = String(c.domain || '')
+          return domain === 'build' || domain === 'builds'
+        }),
+        peripheral: processedData.filter(c => {
+          const domain = String(c.domain || '')
+          return domain === 'peripheral' || domain === 'peripherals'
+        }),
       }
       return NextResponse.json({ data: groupedData, error: null })
     }

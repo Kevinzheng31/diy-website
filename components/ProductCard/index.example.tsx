@@ -61,7 +61,18 @@ export default function ProductCard({
     e.preventDefault()
     e.stopPropagation()
     requireAuth(() => {
-      addToCart(id)
+      addToCart(
+        'product',
+        id,
+        currentPrice,
+        {
+          name: name.trim() || `Product ${id}`,
+          image_url: image || undefined,
+          specs: undefined,
+          source_label: isDeal ? '特价' : undefined
+        },
+        originalPrice > currentPrice ? originalPrice : undefined
+      )
       setShowToast(true)
     })
   }

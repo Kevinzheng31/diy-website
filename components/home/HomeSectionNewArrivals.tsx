@@ -33,10 +33,11 @@ export default function HomeSectionNewArrivals({
   const [dataState, setDataState] = useState<DataState>('loading')
 
   // 如果模块被禁用，不渲染
-  if (!enabled) return null
 
   // 加载数据
   useEffect(() => {
+    if (!enabled) return
+
     async function loadData() {
       try {
         setDataState('loading')
@@ -60,7 +61,9 @@ export default function HomeSectionNewArrivals({
     }
 
     loadData()
-  }, [maxItems])
+  }, [enabled, maxItems])
+
+  if (!enabled) return null
 
   return (
     <section className={`py-8 bg-background ${className || ''}`}>

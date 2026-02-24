@@ -121,9 +121,9 @@ export default function EditProductPage() {
         }
 
         setProduct(productData)
-        // 上下线统一使用 is_active，表单仍用 status 展示（active/draft/archived）
-        const isActive = (productData as any).is_active ?? (productData.status === 'active')
-        const rawStatus = (productData as any).status as string
+        // 上下线统一使用 is_active，兼容旧状态 active 与新状态 on_shelf
+        const rawStatus = (productData as any).status as string | undefined
+        const isActive = (productData as any).is_active ?? (rawStatus === 'active' || rawStatus === 'on_shelf')
         let normalizedStatus: 'draft' | 'active' | 'archived' = isActive ? 'active' : 'draft'
         if (rawStatus === 'archived') normalizedStatus = 'archived'
         if (normalizedStatus === 'active' && (productData.stock ?? 0) <= 0) normalizedStatus = 'draft'

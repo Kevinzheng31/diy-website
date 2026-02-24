@@ -102,7 +102,7 @@ export default function FeaturedDealsPage() {
       product_id: '',
       discount_percent: undefined,
       is_active: true,
-      order_index: deals.length > 0 ? Math.max(...deals.map(d => d.order_index)) + 1 : 0,
+      order_index: deals.length > 0 ? Math.max(...deals.map(d => d.order_index ?? 0)) + 1 : 0,
       start_time: undefined,
       end_time: undefined,
     })
@@ -129,7 +129,7 @@ export default function FeaturedDealsPage() {
       product_id: deal.product_id,
       discount_percent: deal.discount_percent || undefined,
       is_active: deal.is_active,
-      order_index: deal.order_index,
+      order_index: deal.order_index ?? 0,
       start_time: formatDateTime(deal.start_time),
       end_time: formatDateTime(deal.end_time),
     })
@@ -444,7 +444,7 @@ export default function FeaturedDealsPage() {
                           <input
                             type="number"
                             min="0"
-                            value={deal.order_index}
+                            value={deal.order_index ?? 0}
                             onChange={(e) => {
                               const newOrder = parseInt(e.target.value) || 0
                               handleUpdateOrder(deal, newOrder)

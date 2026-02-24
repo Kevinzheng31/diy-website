@@ -25,7 +25,7 @@ interface ProductCardProps {
   stock?: number  // 库存数量
   status?: 'draft' | 'active' | 'archived' | string  // P0 统一状态枚举
   scheduled_at?: string | null  // 保留参数兼容性，但不再使用
-  derived_status?: 'ON_SALE' | 'OFF_SALE'  // 派生状态（用于 UI 展示）
+  derived_status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 兼容历史状态值
 }
 
 export default function ProductCard({
@@ -58,7 +58,7 @@ export default function ProductCard({
   const isAvailable = currentDerivedStatus === 'ON_SALE'
   
   // 简化状态判断：只有可售和不可售两种情况
-  const isOffSale = currentDerivedStatus === 'OFF_SALE'
+  const isOffSale = currentDerivedStatus !== 'ON_SALE'
 
   // Toast 自动消失
   useEffect(() => {

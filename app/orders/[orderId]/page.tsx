@@ -229,8 +229,6 @@ export default function OrderDetailPage() {
     let confirmMessage = ''
     if (newStatus === 'cancelled') {
       confirmMessage = '确定要取消这个订单吗？取消后将无法恢复。'
-    } else if (newStatus === 'completed') {
-      confirmMessage = '确认已收到商品吗？'
     }
 
     if (confirmMessage && !confirm(confirmMessage)) {
@@ -675,21 +673,6 @@ export default function OrderDetailPage() {
               </>
             )}
 
-            {/* 已发货状态：显示确认收货按钮（保留现有功能） */}
-            {order.status === 'shipped' && (
-              <Button
-                onClick={() => handleUpdateStatus('completed')}
-                disabled={isUpdatingStatus}
-                className="flex-1 sm:flex-none bg-green-600 hover:bg-green-700"
-              >
-                {isUpdatingStatus ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    处理中...
-                  </>
-                ) : '确认收货'}
-              </Button>
-            )}
           </div>
         </div>
       </div>

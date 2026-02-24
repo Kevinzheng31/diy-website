@@ -156,7 +156,7 @@ export default function AdminProductsPage() {
       }
 
       // 上下线统一使用 is_active：取反当前值
-      const currentActive = product.is_active ?? (product.status === 'active')
+      const currentActive = product.is_active ?? ((product as any).status === 'active' || (product as any).status === 'on_shelf')
       const newActive = !currentActive
 
       if (newActive && (product.stock ?? 0) <= 0) {
@@ -205,7 +205,7 @@ export default function AdminProductsPage() {
   const getDerivedStatusForProduct = (product: Product & { derived_status?: DerivedStatus }): DerivedStatus => {
     if (product.derived_status) return product.derived_status
     return getDerivedStatus({
-      is_active: product.is_active ?? (product as any).status === 'active',
+      is_active: product.is_active ?? ((product as any).status === 'active' || (product as any).status === 'on_shelf'),
       stock: product.stock,
       scheduled_at: (product as any).scheduled_at || null
     })

@@ -35,10 +35,11 @@ export default function HomeSectionHotProducts({
   const [dataState, setDataState] = useState<DataState>('loading')
 
   // 如果模块被禁用，不渲染
-  if (!enabled) return null
 
   // 加载数据
   useEffect(() => {
+    if (!enabled) return
+
     async function loadData() {
       try {
         setDataState('loading')
@@ -63,7 +64,9 @@ export default function HomeSectionHotProducts({
     }
 
     loadData()
-  }, [])
+  }, [enabled])
+
+  if (!enabled) return null
 
   return (
     <section className={`py-8 bg-muted/30 ${className || ''}`}>
