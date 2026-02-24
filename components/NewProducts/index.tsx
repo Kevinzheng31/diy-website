@@ -3,6 +3,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import type { NewProduct } from '@/types/homeContent'
 
 type DataState = 'loading' | 'ready' | 'error'
@@ -19,35 +23,23 @@ export default function NewProducts() {
   useEffect(() => {
     async function loadData() {
       try {
-        // 【状态修复】明确设置为 loading，禁止在 loading 期间判断 data.length
         setDataState('loading')
-        setNewProducts([]) // 重置数据，避免显示旧数据
+        setNewProducts([])
         
-        // 禁用缓存，确保每次请求都获取最新数据
-        // 使用 cache: 'no-store' 确保每次请求都从服务器获取最新数据
         const response = await fetch('/api/home/new-products', {
           cache: 'no-store'
         })
         const result = await response.json()
 
         if (response.ok && result.data && Array.isArray(result.data)) {
-          console.log("🆕 新品上市 API 返回：", result.data)
-          console.log("🆕 新品上市数量：", result.data.length)
-          // 确保使用完整的数组，不进行任何裁剪
-          // 直接设置所有返回的数据，不进行 slice、limit 等操作
-          
-          // 【状态修复】只有在请求完成后才设置数据和状态
           setNewProducts(result.data)
-          setDataState('ready') // 明确标记为 ready，此时才允许判断 data.length
+          setDataState('ready')
         } else {
-          console.warn("🆕 新品上市 API 返回数据为空或格式错误:", result.error)
-          // 【状态修复】API 返回错误，但请求已完成，设置为 ready（允许判断空数据）
           setNewProducts([])
           setDataState('ready')
         }
       } catch (error) {
         console.error('加载新品上市失败:', error)
-        // 【状态修复】请求失败，设置为 error 状态
         setNewProducts([])
         setDataState('error')
       }
@@ -56,62 +48,90 @@ export default function NewProducts() {
     loadData()
   }, [])
 
-  // 【架构修复】始终渲染区块结构，即使没有数据也显示标题和占位内容
   return (
-    <section className="py-12 bg-white">
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">新品上市</h2>
-            <p className="text-gray-600">最新上架的产品推荐</p>
-          </div>
-          {dataState === 'ready' && newProducts.length > 0 && (
-            <Link 
-              href="/deals?from=new" 
-              className="text-blue-600 hover:text-blue-700 font-semibold"
-            >
-              查看更多 →
-            </Link>
-          )}
-        </div>
+    <section className="py-12 bg-muted/30">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Card>
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <CardTitle className="text-2xl">新品上市</CardTitle>
+                  <Badge className="bg-green-500 hover:bg-green-600">
+                    <svg className="h-3 w-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    新品
+                  </Badge>
+                </div>
+                <CardDescription>最新上架的产品推荐</CardDescription>
+              </div>
+              {dataState === 'ready' && newProducts.length > 0 && (
+                <Button variant="outline" asChild>
+                  <Link href="/deals?from=new">
+                    查看更多
+                    <svg className="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {dataState === 'loading' ? (
+                <>
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="rounded-xl border bg-card p-4 animate-pulse">
+                      <div className="aspect-[4/3] bg-muted rounded-lg mb-4" />
+                      <div className="h-4 bg-muted rounded w-3/4 mb-2" />
+                      <div className="h-4 bg-muted rounded w-1/2 mb-4" />
+                      <div className="h-10 bg-muted rounded" />
+                    </div>
+                  ))}
+                </>
+              ) : dataState === 'error' ? (
+                <div className="col-span-full">
+                  <Card className="border-destructive/50 bg-destructive/5">
+                    <CardContent className="py-8 text-center">
+                      <p className="text-muted-foreground">加载失败，请稍后重试</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : dataState === 'ready' && newProducts.length === 0 ? (
+                <div className="col-span-full">
+                  <Card className="bg-muted/50">
+                    <CardContent className="py-8 text-center">
+                      <p className="text-muted-foreground">暂无新品，即将上线</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : (
+                newProducts.map((newProduct) => {
+                  const product = newProduct.product
+                  if (!product) return null
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* 【状态修复】严格按状态渲染：loading → skeleton，ready → 判断数据，error → 错误提示 */}
-          {dataState === 'loading' ? (
-            <div className="col-span-4 text-center py-8 text-gray-500">加载中...</div>
-          ) : dataState === 'error' ? (
-            <div className="col-span-4 text-center py-8 text-gray-500">加载失败，请稍后重试</div>
-          ) : dataState === 'ready' && newProducts.length === 0 ? (
-            <div className="col-span-4 text-center py-8 text-gray-500">暂无新品，即将上线</div>
-          ) : (
-            newProducts.map((newProduct, index) => {
-              const product = newProduct.product
-              // 如果 product 为空，记录警告但不渲染，确保其他商品正常显示
-              if (!product) {
-                console.warn(`[NewProducts] 第 ${index + 1} 个新品的商品信息为空，ID: ${newProduct.id}`)
-                return null
-              }
-
-              return (
-                <ProductCard
-                  key={newProduct.id}
-                  id={product.id}
-                  name={product.name}
-                  image={product.image_url || ''}
-                  originalPrice={product.price_original || 0}
-                  currentPrice={product.price_current || 0}
-                  reviews={0}
-                  badge="新品"
-                  link={`/products/${product.id}`}
-                  stock={product.stock || 0}
-                  status={product.status || 'active'}
-                />
-              )
-            })
-          )}
-        </div>
+                  return (
+                    <ProductCard
+                      key={newProduct.id}
+                      id={product.id}
+                      name={product.name}
+                      image={product.image_url || PLACEHOLDER_IMAGE}
+                      originalPrice={product.price_original || 0}
+                      currentPrice={product.price_current || 0}
+                      badge="新品"
+                      link={`/products/${product.id}`}
+                      stock={product.stock || 0}
+                      status={product.status || 'active'}
+                    />
+                  )
+                })
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </section>
   )
 }
-

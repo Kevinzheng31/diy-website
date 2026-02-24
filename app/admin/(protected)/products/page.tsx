@@ -142,6 +142,8 @@ export default function AdminProductsPage() {
   }
 
   // 处理状态切换（上架/下架）
+  // MVP 稳定性修复：库存 = 0 时禁止上架
+  // P1-1 修复：状态值统一为 active/draft（P0 规范），错误提示使用 result.error.message
   const handleToggleStatus = async (product: Product) => {
     try {
       setUpdatingStatusId(product.id)
@@ -153,9 +155,15 @@ export default function AdminProductsPage() {
         throw new Error('请先登录')
       }
 
-      // 切换状态：on_shelf ↔ off_shelf
-      // 状态切换逻辑：ON_SALE <-> OFF_SALE
-      const newStatus = product.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE'
+      // 上下线统一使用 is_active：取反当前值
+      const currentActive = product.is_active ?? (product.status === 'active')
+      const newActive = !currentActive
+
+      if (newActive && (product.stock ?? 0) <= 0) {
+        setError('库存为 0 时无法上架商品，请先在编辑页面补充库存')
+        setUpdatingStatusId(null)
+        return
+      }
 
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: 'PATCH',
@@ -164,14 +172,18 @@ export default function AdminProductsPage() {
           'Authorization': `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          status: newStatus,
+          is_active: newActive,
         }),
       })
 
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || '更新状态失败')
+        // P1-1 修复：使用 result.error.message 而非 result.error（对象）
+        const errorMsg = typeof result.error === 'object' 
+          ? result.error?.message || '更新状态失败' 
+          : result.error || '更新状态失败'
+        throw new Error(errorMsg)
       }
 
       // 重新加载当前页数据
@@ -189,15 +201,11 @@ export default function AdminProductsPage() {
     }
   }
 
-  // 获取派生状态（P0修复：统一状态模型，唯一计算来源）
+  // 获取派生状态（统一使用 is_active + stock）
   const getDerivedStatusForProduct = (product: Product & { derived_status?: DerivedStatus }): DerivedStatus => {
-    // 优先使用API返回的derived_status（如果存在）
-    if (product.derived_status) {
-      return product.derived_status
-    }
-    // 如果没有，则计算
+    if (product.derived_status) return product.derived_status
     return getDerivedStatus({
-      status: product.status,
+      is_active: product.is_active ?? (product as any).status === 'active',
       stock: product.stock,
       scheduled_at: (product as any).scheduled_at || null
     })
@@ -373,7 +381,7 @@ export default function AdminProductsPage() {
                         {/* 优先使用 main_image_url，否则使用 image_url */}
                         {(product.main_image_url || product.image_url) ? (
                           <img
-                            src={(product.main_image_url || product.image_url) ?? ''}
+                            src={(product.main_image_url || product.image_url) || '/images/placeholder.png'}
                             alt={product.name}
                             className="w-16 h-16 object-cover rounded"
                             onError={(e) => {

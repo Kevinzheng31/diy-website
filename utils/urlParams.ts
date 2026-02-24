@@ -3,14 +3,16 @@
  * 用于将筛选条件与 URL 参数进行转换
  */
 
+import type { ProductDomain } from '@/types/category'
+
 export interface FilterParams {
   q?: string // 搜索关键词
   min?: string // 最低价格
   max?: string // 最高价格
+  domain?: ProductDomain // 产品域筛选
   category?: string[] // 分类（数组）
   brand?: string[] // 品牌（数组）
   badge?: string[] // 标签（数组）
-  rating?: string // 最低评分
   inStock?: string // 是否现货 (true/false)
   sort?: string // 排序方式
 }
@@ -34,6 +36,12 @@ export function parseFilterParams(searchParams: URLSearchParams): FilterParams {
     params.max = searchParams.get('max') || undefined
   }
 
+  // 产品域筛选
+  const domain = searchParams.get('domain')
+  if (domain && ['part', 'build', 'peripheral'].includes(domain)) {
+    params.domain = domain as ProductDomain
+  }
+
   // 分类（支持多个）
   const categories = searchParams.getAll('category')
   if (categories.length > 0) {
@@ -50,11 +58,6 @@ export function parseFilterParams(searchParams: URLSearchParams): FilterParams {
   const badges = searchParams.getAll('badge')
   if (badges.length > 0) {
     params.badge = badges
-  }
-
-  // 最低评分
-  if (searchParams.get('rating')) {
-    params.rating = searchParams.get('rating') || undefined
   }
 
   // 是否现货
@@ -88,6 +91,10 @@ export function buildFilterParams(params: Partial<FilterParams>): URLSearchParam
     searchParams.set('max', params.max)
   }
 
+  if (params.domain) {
+    searchParams.set('domain', params.domain)
+  }
+
   if (params.category && params.category.length > 0) {
     params.category.forEach((cat) => searchParams.append('category', cat))
   }
@@ -98,10 +105,6 @@ export function buildFilterParams(params: Partial<FilterParams>): URLSearchParam
 
   if (params.badge && params.badge.length > 0) {
     params.badge.forEach((badge) => searchParams.append('badge', badge))
-  }
-
-  if (params.rating) {
-    searchParams.set('rating', params.rating)
   }
 
   if (params.inStock) {
@@ -123,10 +126,10 @@ export function hasActiveFilters(params: FilterParams): boolean {
     params.q ||
     params.min ||
     params.max ||
+    params.domain ||
     (params.category && params.category.length > 0) ||
     (params.brand && params.brand.length > 0) ||
     (params.badge && params.badge.length > 0) ||
-    params.rating ||
     params.inStock === 'true' ||
     params.sort
   )

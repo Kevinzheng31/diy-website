@@ -18,16 +18,19 @@ export interface Banner {
 }
 
 /**
- * 今日特价
+ * 今日特价（使用新的 daily_deals 表结构）
  */
 export interface FeaturedDeal {
   id: string
   product_id: string
-  discount_percent?: number | null
+  original_price: number
+  deal_price: number
+  discount_percent: number
+  saved_amount: number
+  sort_order: number
   is_active: boolean
-  start_time?: string | null
-  end_time?: string | null
-  order_index: number
+  start_at: string
+  end_at?: string | null
   created_at: string
   updated_at: string
   // JOIN products 表后的字段
@@ -35,8 +38,8 @@ export interface FeaturedDeal {
     id: string
     name: string
     image_url?: string | null
-    price_current?: number | null
-    price_original?: number | null
+    status?: string
+    stock?: number
   }
 }
 
@@ -124,15 +127,16 @@ export interface UpdateBannerInput extends Partial<CreateBannerInput> {
 }
 
 /**
- * 创建/更新今日特价的请求数据
+ * 创建/更新今日特价的请求数据（使用新的 daily_deals 表结构）
  */
 export interface CreateFeaturedDealInput {
   product_id: string
-  discount_percent?: number
+  original_price: number
+  deal_price: number
+  sort_order?: number
   is_active?: boolean
-  start_time?: string
-  end_time?: string
-  order_index?: number
+  start_at: string
+  end_at?: string | null
 }
 
 export interface UpdateFeaturedDealInput extends Partial<CreateFeaturedDealInput> {
@@ -183,6 +187,8 @@ export interface HotProduct {
     image_url?: string | null
     price_current?: number | null
     price_original?: number | null
+    status?: string
+    stock?: number
   }
 }
 

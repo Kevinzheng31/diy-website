@@ -11,8 +11,8 @@ import './globals.css'
 import ClientLayout from '@/components/ClientLayout'
 
 export const metadata: Metadata = {
-  title: '电脑DIY平台 - 专业的电脑硬件选购与装机指南',
-  description: '专业的电脑DIY平台，提供最新硬件产品、装机配置方案、产品评测和社区交流',
+  title: 'PC&Peripherals',
+  description: '专业的电脑硬件与周边选购与装机指南，提供最新硬件产品、装机配置方案与产品评测',
 }
 
 export default function RootLayout({

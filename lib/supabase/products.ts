@@ -14,7 +14,8 @@ export interface Product {
   price_original?: number | null
   price_current?: number | null
   stock: number
-  status: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
+  is_active: boolean  // 统一上下线字段
+  status?: 'on_shelf' | 'off_shelf'  // 已废弃，兼容用
   image_url?: string | null  // 兼容旧字段
   main_image_url?: string | null  // 商品主图 URL
   gallery?: string[] | null  // 商品图片画廊（JSONB 数组）
@@ -78,7 +79,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         created_at
       `, { count: 'exact' })
@@ -135,11 +136,11 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Get
 export interface CreateProductData {
   name: string
   description?: string | null
-  category_id: string | null  // categories 表的外键（UUID），允许为 null
+  category_id: string | null
   price_original?: number | null
   price_current?: number | null
   stock: number
-  status: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
+  is_active?: boolean  // 统一上下线字段，默认 true
   image_url?: string | null
   specs?: Record<string, any> | null
 }
@@ -167,11 +168,11 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
     const insertData: any = {
       name: productData.name,
       description: productData.description || null,
-      category_id: categoryId, // 明确包含 category_id（UUID 或 null）
+      category_id: categoryId,
       price_original: productData.price_original || null,
       price_current: productData.price_current || null,
       stock: productData.stock,
-      status: productData.status,
+      is_active: productData.is_active !== false,
       image_url: productData.image_url || null,
       specs: productData.specs || null,
     }
@@ -193,7 +194,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         specs,
         created_at
@@ -208,7 +209,6 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
 
     console.log('商品插入成功，插入的数据:', JSON.stringify(insertedData, null, 2))
 
-    // 重新查询以获取 JOIN categories 的数据
     const { data: fullData, error: queryError } = await supabase
       .from('products')
       .select(`
@@ -220,7 +220,7 @@ export async function createProduct(productData: CreateProductData): Promise<Pro
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         specs,
         created_at,
@@ -278,7 +278,7 @@ export async function getProductById(id: string): Promise<Product | null> {
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         specs,
         created_at,
@@ -325,8 +325,9 @@ export interface UpdateProductData {
   price_original?: number | null
   price_current?: number | null
   stock?: number
-  status?: 'on_shelf' | 'off_shelf'  // P0修复：统一为"上架/下架"语义
-  image_url?: string | null  // 兼容旧字段
+  is_active?: boolean  // 统一上下线字段
+  status?: 'on_shelf' | 'off_shelf'  // 已废弃，兼容用
+  image_url?: string | null
   main_image_url?: string | null
   gallery?: string[] | null
   specs?: Record<string, any> | null
@@ -365,7 +366,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
     if (productData.price_original !== undefined) updateData.price_original = productData.price_original || null
     if (productData.price_current !== undefined) updateData.price_current = productData.price_current || null
     if (productData.stock !== undefined) updateData.stock = productData.stock
-    if (productData.status !== undefined) updateData.status = productData.status
+    if (productData.is_active !== undefined) updateData.is_active = productData.is_active
     if (productData.image_url !== undefined) updateData.image_url = productData.image_url || null
     if (productData.specs !== undefined) updateData.specs = productData.specs || null
     
@@ -373,7 +374,6 @@ export async function updateProduct(id: string, productData: UpdateProductData):
     console.log('category_id 值:', categoryId, '类型:', typeof categoryId)
     console.log('updateData 中是否包含 category_id:', 'category_id' in updateData)
     
-    // 先更新数据
     const { data: updatedData, error: updateError } = await supabase
       .from('products')
       .update(updateData)
@@ -387,7 +387,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         specs,
         created_at
@@ -402,7 +402,6 @@ export async function updateProduct(id: string, productData: UpdateProductData):
 
     console.log('商品更新成功，更新的数据:', JSON.stringify(updatedData, null, 2))
 
-    // 重新查询以获取 JOIN categories 的数据
     const { data: fullData, error: queryError } = await supabase
       .from('products')
       .select(`
@@ -414,7 +413,7 @@ export async function updateProduct(id: string, productData: UpdateProductData):
         price_original,
         price_current,
         stock,
-        status,
+        is_active,
         image_url,
         specs,
         created_at,

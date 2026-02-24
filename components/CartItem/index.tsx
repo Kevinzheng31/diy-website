@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { useCart, ItemDisplaySnapshot } from '@/store/cartStore'
 import { formatPriceUSD } from '@/utils/price'
-
-import { ItemDisplaySnapshot } from '@/store/cartStore'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ActionButton } from '@/components/ui/action-button'
 
 interface CartItemProps {
   display: ItemDisplaySnapshot  // 展示快照（必须提供）
@@ -13,10 +13,11 @@ interface CartItemProps {
   original_price?: number  // 原价（可选）
   sku_type: 'product' | 'super_deal' | 'build' | 'custom_build'  // SKU类型
   sku_id: string | number  // SKU ID（用于操作）
+  selected?: boolean  // 是否选中（默认 true）
 }
 
-export default function CartItem({ display, quantity, price_each, original_price, sku_type, sku_id }: CartItemProps) {
-  const { updateQuantity, removeFromCart } = useCart()
+export default function CartItem({ display, quantity, price_each, original_price, sku_type, sku_id, selected = true }: CartItemProps) {
+  const { updateQuantity, removeFromCart, toggleSelected } = useCart()
 
   // 处理数量增加
   const handleIncrease = () => {
@@ -48,11 +49,27 @@ export default function CartItem({ display, quantity, price_each, original_price
       ? `/products/${sku_id}` 
       : undefined
 
+  // 处理选中状态切换
+  const handleToggleSelected = () => {
+    toggleSelected(sku_id)
+  }
+
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+    <div className={`bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-all ${!selected ? 'opacity-60' : ''}`}>
       <div className="flex flex-col md:flex-row gap-4">
-        {/* 左侧：商品图片 */}
-        {display.image_url ? (
+        {/* 左侧：Checkbox + 商品图片 */}
+        <div className="flex items-start gap-3">
+          {/* Checkbox */}
+          <div className="flex items-center pt-1">
+            <Checkbox
+              checked={selected}
+              onCheckedChange={handleToggleSelected}
+              className="h-5 w-5"
+            />
+          </div>
+          
+          {/* 商品图片 */}
+          {display.image_url ? (
           productLink ? (
             <Link href={productLink} className="flex-shrink-0">
               <div className="w-full md:w-32 h-32 bg-gray-100 rounded-lg overflow-hidden">
@@ -79,6 +96,7 @@ export default function CartItem({ display, quantity, price_each, original_price
             </div>
           </div>
         )}
+        </div>
 
         {/* 右侧：商品信息和操作 */}
         <div className="flex-1 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -123,27 +141,29 @@ export default function CartItem({ display, quantity, price_each, original_price
           <div className="flex items-center gap-4">
             {/* 数量选择器 */}
             <div className="flex items-center border border-gray-300 rounded-lg">
-              <button
+              <ActionButton
                 onClick={handleDecrease}
-                className="px-3 py-2 text-gray-600 hover:bg-gray-100 transition-colors"
+                variant="secondary"
+                className="px-3 py-2 min-w-0 h-auto"
                 aria-label="减少数量"
               >
                 <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
                 </svg>
-              </button>
+              </ActionButton>
               <span className="px-4 py-2 min-w-[60px] text-center font-semibold text-gray-900">
                 {quantity}
               </span>
-              <button
+              <ActionButton
                 onClick={handleIncrease}
-                className="px-3 py-2 text-gray-600 hover:bg-gray-100 transition-colors"
+                variant="secondary"
+                className="px-3 py-2 min-w-0 h-auto"
                 aria-label="增加数量"
               >
                 <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
-              </button>
+              </ActionButton>
             </div>
 
             {/* 小计 */}

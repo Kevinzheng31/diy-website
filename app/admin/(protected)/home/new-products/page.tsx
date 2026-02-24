@@ -10,6 +10,7 @@ import type { NewProduct, CreateNewProductInput } from '@/types/homeContent'
 interface Product {
   id: string
   name: string
+  status: string  // P0: 用于过滤只显示已上架商品
   price_current: number | null
   price_original: number | null
   image_url?: string | null
@@ -71,16 +72,20 @@ export default function NewProductsPage() {
         return
       }
 
-      // 后台可以选择任何商品（不过滤 is_active）
+      // P0 约束：只显示已上架（status = 'active'）的商品
       // 获取已在新品列表中的商品ID
       const existingProductIds = new Set(newProducts.map(np => np.product_id))
       
-      // 过滤掉已在新品列表中的商品，并只保留需要的字段
+      // 过滤掉已在新品列表中的商品，以及非上架商品
       const selectableProducts = result.data
-        .filter((product: any) => !existingProductIds.has(product.id))
+        .filter((product: any) => 
+          !existingProductIds.has(product.id) && 
+          product.status === 'active'  // P0: 只显示已上架商品
+        )
         .map((product: any) => ({
           id: product.id,
           name: product.name,
+          status: product.status,
           price_current: product.price_current,
           price_original: product.price_original,
           image_url: product.image_url,
@@ -540,9 +545,12 @@ export default function NewProductsPage() {
                 )}
                 {products.length === 0 && !productsLoading && (
                   <p className="mt-1 text-sm text-muted">
-                    所有商品已添加到新品列表中
+                    没有可选商品。可能原因：所有已上架商品都已添加，或没有已上架的商品。
                   </p>
                 )}
+                <p className="mt-1 text-xs text-muted">
+                  💡 仅显示已上架（status=active）的商品
+                </p>
               </div>
 
               {/* 排序索引 */}

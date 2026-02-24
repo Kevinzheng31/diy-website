@@ -1,5 +1,5 @@
 export const metadata = {
-  title: '帮助中心 - DIY电脑平台',
+  title: '帮助中心 - PC&Peripherals',
   description: '常见问题解答和帮助文档'
 }
 

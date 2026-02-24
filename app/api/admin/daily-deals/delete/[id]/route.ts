@@ -24,9 +24,9 @@ export async function DELETE(
       { auth: { persistSession: false } }
     )
 
-    // 删除今日特价
+    // 删除今日特价（使用新的 daily_deals 表）
     const { error: deleteError } = await supabase
-      .from('home_daily_deals')
+      .from('daily_deals')
       .delete()
       .eq('id', params.id)
 

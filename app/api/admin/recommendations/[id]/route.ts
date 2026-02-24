@@ -7,8 +7,10 @@ import { verifyAdminUser } from '@/lib/supabase/adminAuth'
 
 export interface UpdateRecommendBuildInput {
   title?: string
+  subtitle?: string
   description?: string
   cover_image?: string
+  price?: number
   order_index?: number
   is_active?: boolean
   spec?: Record<string, string>
@@ -77,11 +79,21 @@ export async function PUT(
       )
     }
 
+    // 验证 price 为非负数（如果提供了）
+    if (body.price !== undefined && (typeof body.price !== 'number' || body.price < 0)) {
+      return NextResponse.json(
+        { data: null, error: '价格必须为非负数' },
+        { status: 400 }
+      )
+    }
+
     // 构建更新数据
     const updateData: any = {}
     if (body.title !== undefined) updateData.title = body.title.trim()
+    if (body.subtitle !== undefined) updateData.subtitle = body.subtitle?.trim() || null
     if (body.description !== undefined) updateData.description = body.description?.trim() || null
     if (body.cover_image !== undefined) updateData.cover_image = body.cover_image?.trim() || null
+    if (body.price !== undefined) updateData.price = body.price
     if (body.order_index !== undefined) updateData.order_index = body.order_index
     if (body.is_active !== undefined) updateData.is_active = body.is_active
     

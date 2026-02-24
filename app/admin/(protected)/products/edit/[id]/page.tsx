@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabaseClient'
 import ImageUpload from '@/components/admin/ImageUpload'
 
 // 表单状态类型（避免与浏览器原生 FormData 冲突）
+// P0 状态枚举统一：draft / active / archived
 type ProductFormState = {
   name: string
   description: string
@@ -16,8 +17,7 @@ type ProductFormState = {
   price_original: string
   price_current: string
   stock: string
-  status: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
-  scheduled_at: string  // 定时上架时间（仅当status=SCHEDULED时使用）
+  status: 'draft' | 'active' | 'archived'  // P0 统一状态枚举
   main_image_url: string
   gallery: string[]  // 图片画廊数组
 }
@@ -26,6 +26,7 @@ interface Category {
   id: string
   name: string
   slug?: string
+  domain?: 'part' | 'build' | 'peripheral'
   created_at?: string
 }
 
@@ -53,8 +54,7 @@ export default function EditProductPage() {
     price_original: '',
     price_current: '',
     stock: '0',
-    status: 'ON_SALE',  // 默认上架
-    scheduled_at: '',  // 定时上架时间
+    status: 'active',  // P0: 默认上架
     main_image_url: '',
     gallery: [],
   })
@@ -72,11 +72,13 @@ export default function EditProductPage() {
       try {
         setCategoriesLoading(true)
         
-        // 直接从 Supabase 查询 categories 表，按 name 排序
+        // 直接从 Supabase 查询 categories 表，按 domain 和 sort_order 排序
+        // P1-1 修复：字段名统一为 sort_order（数据库真实字段）
         const { data, error } = await supabase
           .from('categories')
-          .select('id, name')
-          .order('name', { ascending: true })
+          .select('id, name, domain, sort_order')
+          .order('domain', { ascending: true })
+          .order('sort_order', { ascending: true })
 
         if (error) {
           console.error('获取分类列表失败:', error)
@@ -119,8 +121,13 @@ export default function EditProductPage() {
         }
 
         setProduct(productData)
-        
-        // 填充表单数据：使用 category_id
+        // 上下线统一使用 is_active，表单仍用 status 展示（active/draft/archived）
+        const isActive = (productData as any).is_active ?? (productData.status === 'active')
+        const rawStatus = (productData as any).status as string
+        let normalizedStatus: 'draft' | 'active' | 'archived' = isActive ? 'active' : 'draft'
+        if (rawStatus === 'archived') normalizedStatus = 'archived'
+        if (normalizedStatus === 'active' && (productData.stock ?? 0) <= 0) normalizedStatus = 'draft'
+
         setFormData({
           name: productData.name || '',
           description: productData.description || '',
@@ -129,8 +136,7 @@ export default function EditProductPage() {
           price_original: productData.price_original?.toString() || '',
           price_current: productData.price_current?.toString() || '',
           stock: productData.stock?.toString() || '0',
-          status: (productData.status as 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED') || 'ON_SALE',  // 统一状态枚举
-          scheduled_at: productData.scheduled_at ? new Date(productData.scheduled_at).toISOString().slice(0, 16) : '',  // 定时上架时间
+          status: normalizedStatus,
           // 图片字段：优先使用 main_image_url，否则使用 image_url（兼容旧数据）
           main_image_url: productData.main_image_url || productData.image_url || '',
           gallery: Array.isArray(productData.gallery) ? productData.gallery : [],
@@ -251,38 +257,36 @@ export default function EditProductPage() {
         throw new Error('请先登录')
       }
 
-      // 如果状态是SCHEDULED，必须提供scheduled_at
-      if (formData.status === 'SCHEDULED' && !formData.scheduled_at.trim()) {
-        setErrors({ ...errors, status: '定时上架必须填写上架时间' })
+      // P0 修复：库存 = 0 时不允许上架
+      const stockValue = parseInt(formData.stock)
+      if (formData.status === 'active' && stockValue <= 0) {
+        setErrors({ ...errors, status: '库存为 0 时无法上架商品，请先补充库存' })
         setIsSaving(false)
         return
       }
+
+      const selectedCategory = categories.find(c => c.id === categoryId)
+      const domain = selectedCategory?.domain || 'parts'
 
       const updateData: any = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
         category_id: categoryId,
+        domain,
         brand: formData.brand.trim() || null,
         price_original: formData.price_original.trim()
           ? parseFloat(formData.price_original)
           : null,
         price_current: parseFloat(formData.price_current),
-        stock: parseInt(formData.stock),
-        status: formData.status,
-        // 同时更新 image_url（兼容旧字段）和 main_image_url（新字段）
+        stock: stockValue,
+        is_active: formData.status === 'active',  // 统一上下线字段
         image_url: formData.main_image_url.trim() || null,
         main_image_url: formData.main_image_url.trim() || null,
         gallery: formData.gallery.filter(url => url.trim() !== ''),
+        scheduled_at: null,
       }
       
-      // 只有SCHEDULED状态才设置scheduled_at
-      if (formData.status === 'SCHEDULED') {
-        updateData.scheduled_at = new Date(formData.scheduled_at).toISOString()
-      } else {
-        updateData.scheduled_at = null
-      }
-      
-      console.log('提交更新数据，category_id:', categoryId)
+      console.log('提交更新数据，category_id:', categoryId, 'domain:', domain)
 
       // 调用 API 更新
       const response = await fetch(`/api/admin/products/${id}`, {
@@ -450,11 +454,30 @@ export default function EditProductPage() {
                       required
                     >
                       <option value="">请选择分类</option>
-                      {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
+                      {/* 电脑配件分组 */}
+                      <optgroup label="电脑配件">
+                        {categories.filter(c => c.domain === 'part').map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {/* 整机配置分组 */}
+                      <optgroup label="整机配置">
+                        {categories.filter(c => c.domain === 'build').map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {/* 外设设备分组 */}
+                      <optgroup label="外设设备">
+                        {categories.filter(c => c.domain === 'peripheral').map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </optgroup>
                     </select>
                     {errors.category_id && (
                       <p className="mt-1 text-sm text-red-600">{errors.category_id}</p>
@@ -549,53 +572,50 @@ export default function EditProductPage() {
               )}
             </div>
 
-            {/* 状态 */}
+            {/* 状态 - P0 统一状态枚举：draft / active / archived */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 状态 <span className="text-red-500">*</span>
               </label>
-              <select
-                name="status"
-                value={formData.status}
-                onChange={(e) => {
-                  const newStatus = e.target.value as 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'
-                  setFormData({ ...formData, status: newStatus })
-                  // 如果切换到非SCHEDULED状态，清空scheduled_at
-                  if (newStatus !== 'SCHEDULED') {
-                    setFormData(prev => ({ ...prev, scheduled_at: '' }))
-                  }
-                }}
-                className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              >
-                <option value="ON_SALE">上架</option>
-                <option value="OFF_SALE">下架</option>
-                <option value="SOLD_OUT">售空</option>
-                <option value="SCHEDULED">定时上架</option>
-              </select>
-              {errors.status && (
-                <p className="mt-1 text-sm text-red-600">{errors.status}</p>
-              )}
+              {(() => {
+                const stockValue = parseInt(formData.stock) || 0
+                const isStockZero = stockValue <= 0
+                
+                return (
+                  <>
+                    <select
+                      name="status"
+                      value={isStockZero ? 'draft' : formData.status}
+                      onChange={(e) => {
+                        const newStatus = e.target.value as 'draft' | 'active' | 'archived'
+                        setFormData({ ...formData, status: newStatus })
+                        // 清除状态错误
+                        if (errors.status) {
+                          setErrors(prev => ({ ...prev, status: undefined }))
+                        }
+                      }}
+                      disabled={isStockZero}
+                      className={`w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                        isStockZero ? 'bg-gray-100 cursor-not-allowed' : ''
+                      }`}
+                      required
+                    >
+                      <option value="active" disabled={isStockZero}>上架</option>
+                      <option value="draft">草稿</option>
+                      <option value="archived">已归档</option>
+                    </select>
+                    {isStockZero && (
+                      <p className="mt-1 text-sm text-orange-600">
+                        库存为 0，商品已自动设为草稿。请先补充库存后再上架。
+                      </p>
+                    )}
+                    {errors.status && (
+                      <p className="mt-1 text-sm text-red-600">{errors.status}</p>
+                    )}
+                  </>
+                )
+              })()}
             </div>
-
-            {/* 定时上架时间（仅当status=SCHEDULED时显示） */}
-            {formData.status === 'SCHEDULED' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  上架时间 <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="datetime-local"
-                  name="scheduled_at"
-                  value={formData.scheduled_at}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                  min={new Date().toISOString().slice(0, 16)}
-                />
-                <p className="mt-1 text-sm text-gray-500">选择商品自动上架的时间</p>
-              </div>
-            )}
 
             {/* 提交按钮 */}
             <div className="flex gap-4 pt-4">

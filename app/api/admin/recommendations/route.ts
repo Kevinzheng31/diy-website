@@ -9,8 +9,10 @@ import { verifyAdminUser } from '@/lib/supabase/adminAuth'
 export interface RecommendBuild {
   id: string
   title: string
+  subtitle: string | null
   description: string | null
   cover_image: string | null
+  price: number
   order_index: number
   is_active: boolean
   spec: Record<string, string> | null
@@ -20,8 +22,10 @@ export interface RecommendBuild {
 
 export interface CreateRecommendBuildInput {
   title: string
+  subtitle?: string
   description?: string
   cover_image?: string
+  price?: number
   order_index?: number
   is_active?: boolean
   spec?: Record<string, string>
@@ -144,13 +148,23 @@ export async function POST(request: NextRequest) {
       orderIndex = maxBuild ? (maxBuild.order_index || 0) + 1 : 0
     }
 
+    // 验证 price 为数字（如果提供了）
+    if (body.price !== undefined && (typeof body.price !== 'number' || body.price < 0)) {
+      return NextResponse.json(
+        { data: null, error: '价格必须为非负数' },
+        { status: 400 }
+      )
+    }
+
     // 创建推荐
     const { data: newBuild, error: insertError } = await supabase
       .from('home_recommend_builds')
       .insert({
         title: body.title.trim(),
+        subtitle: body.subtitle?.trim() || null,
         description: body.description?.trim() || null,
         cover_image: body.cover_image?.trim() || null,
+        price: body.price || 0,
         order_index: orderIndex,
         is_active: body.is_active !== undefined ? body.is_active : true,
         spec: body.spec || {},

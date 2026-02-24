@@ -38,10 +38,10 @@ export async function PUT(
 
     const id = params.id
 
-    // 先检查记录是否存在
+    // 先检查记录是否存在，并获取关联商品信息
     const { data: existingNewProduct, error: checkError } = await supabase
       .from('home_new_products')
-      .select('id')
+      .select('id, product_id, is_active')
       .eq('id', id)
       .single()
 
@@ -55,28 +55,34 @@ export async function PUT(
     // 解析请求体
     const body: Partial<CreateNewProductInput> = await request.json()
 
-    // 如果更新了 product_id，验证商品是否存在且为 active 状态
-    if (body.product_id) {
-      const { data: product, error: productError } = await supabase
+    // P0 约束：如果要启用 is_active，需要检查关联商品的 status
+    const willBeActive = body.is_active !== undefined ? body.is_active : existingNewProduct.is_active
+    const productIdToCheck = body.product_id || existingNewProduct.product_id
+    
+    if (willBeActive) {
+      const { data: linkedProduct, error: linkedError } = await supabase
         .from('products')
-        .select('id, is_active')
-        .eq('id', body.product_id)
+        .select('id, name, status')
+        .eq('id', productIdToCheck)
         .single()
 
-      if (productError || !product) {
+      if (linkedError || !linkedProduct) {
         return NextResponse.json(
-          { data: null, error: '商品不存在' },
+          { data: null, error: '关联商品不存在' },
           { status: 400 }
         )
       }
 
-      if (!product.is_active) {
+      if (linkedProduct.status !== 'active') {
         return NextResponse.json(
-          { data: null, error: '只能选择已启用的商品' },
+          { data: null, error: `该商品未上架（status=${linkedProduct.status}），无法启用新品上市。请先将商品状态设为「上架」后再启用。` },
           { status: 400 }
         )
       }
+    }
 
+    // 如果更新了 product_id，检查是否重复
+    if (body.product_id) {
       // 检查新商品是否已经存在于新品列表中（排除当前记录）
       const { data: existingWithSameProduct } = await supabase
         .from('home_new_products')

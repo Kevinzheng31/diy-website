@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getCategoryImage } from '@/utils/getCategoryImage'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import type { Category } from '@/types/category'
 
 export default function CategoryNavigation() {
@@ -14,7 +15,7 @@ export default function CategoryNavigation() {
     async function loadCategories() {
       try {
         setLoading(true)
-        const response = await fetch('/api/categories')
+        const response = await fetch('/api/categories', { cache: 'no-store' })
         const result = await response.json()
 
         if (response.ok && result.data && Array.isArray(result.data)) {
@@ -34,9 +35,30 @@ export default function CategoryNavigation() {
     loadCategories()
   }, [])
 
-  // 加载中状态：不显示组件，避免首页一直显示"加载中..."
+  // 加载中状态：显示骨架屏
   if (loading) {
-    return null
+    return (
+      <section className="py-12 bg-background">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Card>
+            <CardHeader className="text-center pb-4">
+              <CardTitle className="text-2xl">产品分类</CardTitle>
+              <CardDescription>选择您需要的硬件分类</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+                  <div key={i} className="rounded-xl border bg-card p-6 animate-pulse">
+                    <div className="w-14 h-14 mx-auto bg-muted rounded-lg mb-3" />
+                    <div className="h-4 bg-muted rounded w-2/3 mx-auto" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    )
   }
 
   // 空数据状态：不显示组件
@@ -45,52 +67,51 @@ export default function CategoryNavigation() {
   }
 
   return (
-    <section className="py-12 bg-white">
-      <div className="container mx-auto px-4">
-        {/* 标题 */}
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">产品分类</h2>
-          <p className="text-gray-600">选择您需要的硬件分类</p>
-        </div>
-
-        {/* 分类网格 */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
-          {categories.map((category) => {
-            const imageUrl = getCategoryImage(category)
-            const categoryLink = `/categories/${category.slug}`
-            
-            return (
-              <Link
-                key={category.id}
-                href={categoryLink}
-                className="group flex flex-col items-center justify-center p-6 bg-gray-50 rounded-xl hover:bg-blue-50 transition-all duration-300 hover:shadow-lg hover:scale-105 border border-gray-200 hover:border-blue-300"
-              >
-                {/* 分类图片或图标 */}
-                <div className="w-16 h-16 mb-3 group-hover:scale-110 transition-transform duration-300 flex items-center justify-center overflow-hidden rounded-lg">
-                  {category.image_url ? (
-                    <img
-                      src={imageUrl}
-                      alt={category.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-5xl">
-                      {/* 如果没有图片，可以显示默认图标或文字 */}
-                      {category.name.charAt(0)}
-                    </div>
-                  )}
-                </div>
+    <section className="py-12 bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Card>
+          <CardHeader className="text-center pb-4">
+            <CardTitle className="text-2xl">产品分类</CardTitle>
+            <CardDescription>选择您需要的硬件分类</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
+              {categories.map((category) => {
+                const imageUrl = getCategoryImage(category)
+                const categoryLink = `/categories/${category.slug}`
                 
-                {/* 名称 */}
-                <span className="text-lg font-semibold text-gray-800 group-hover:text-blue-600 transition-colors text-center">
-                  {category.name}
-                </span>
-              </Link>
-            )
-          })}
-        </div>
+                return (
+                  <Link
+                    key={category.id}
+                    href={categoryLink}
+                    className="group flex flex-col items-center justify-center p-6 rounded-xl border bg-card hover:bg-accent hover:border-primary/50 transition-all duration-300 hover:shadow-md"
+                  >
+                    {/* 分类图片或图标 */}
+                    <div className="w-14 h-14 mb-3 rounded-lg overflow-hidden flex items-center justify-center bg-muted group-hover:scale-110 transition-transform duration-300">
+                      {category.image_url ? (
+                        <img
+                          src={imageUrl}
+                          alt={category.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-3xl font-bold text-muted-foreground">
+                          {category.name.charAt(0)}
+                        </span>
+                      )}
+                    </div>
+                    
+                    {/* 名称 */}
+                    <span className="text-sm font-medium text-center group-hover:text-primary transition-colors">
+                      {category.name}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </section>
   )
 }
-

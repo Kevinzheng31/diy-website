@@ -22,7 +22,6 @@ interface ProductCardProps {
   image: string
   originalPrice: number
   currentPrice: number
-  reviews: number
   badge?: string
   link: string
   dealMode?: boolean
@@ -36,7 +35,6 @@ export default function ProductCard({
   image,
   originalPrice,
   currentPrice,
-  reviews,
   badge,
   link,
   dealMode,

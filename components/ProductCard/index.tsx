@@ -3,9 +3,13 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useCart } from '@/store/cartStore'
+import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { formatPriceUSD } from '@/utils/price'
-import { getDerivedStatus, isProductAvailable, getDerivedStatusText } from '@/utils/productAvailability'
+import { getDerivedStatus } from '@/utils/productAvailability'
+import { ActionButton } from '@/components/ui/action-button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 
 interface ProductCardProps {
   id: string | number  // 支持字符串（UUID）和数字 ID
@@ -13,16 +17,15 @@ interface ProductCardProps {
   image: string
   originalPrice: number
   currentPrice: number
-  reviews: number
   badge?: string
   link: string
   dealMode?: boolean  // 是否显示特惠样式（优先使用）
   showDealStyle?: boolean  // 是否显示特惠样式（向后兼容，deprecated）
   condition?: 'used' | 'like_new' | 'new'  // 成色说明
-  stock?: number  // P0修复：库存数量
-  status?: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED'  // 统一商品状态枚举
-  scheduled_at?: string | null  // 定时上架时间（仅当status=SCHEDULED时使用）
-  derived_status?: 'ON_SALE' | 'SOLD_OUT' | 'OFF_SALE' | 'SCHEDULED'  // 派生状态（统一状态模型）
+  stock?: number  // 库存数量
+  status?: 'draft' | 'active' | 'archived' | string  // P0 统一状态枚举
+  scheduled_at?: string | null  // 保留参数兼容性，但不再使用
+  derived_status?: 'ON_SALE' | 'OFF_SALE'  // 派生状态（用于 UI 展示）
 }
 
 export default function ProductCard({
@@ -31,16 +34,15 @@ export default function ProductCard({
   image,
   originalPrice,
   currentPrice,
-  reviews,
   badge,
   link,
   dealMode,
   showDealStyle = false,
   condition,
   stock = 0,  // P0修复：默认库存为0
-  status = 'ON_SALE',  // 默认状态为上架
+  status = 'active',  // P0: 默认状态为上架
   scheduled_at,  // 定时上架时间
-  derived_status  // 派生状态（统一状态模型）
+  derived_status  // 派生状态（用于 UI 展示）
 }: ProductCardProps) {
   const { addToCart } = useCart()
   const requireAuth = useRequireAuth()
@@ -50,13 +52,12 @@ export default function ProductCard({
   // 统一处理：dealMode 优先，如果没有则使用 showDealStyle（向后兼容）
   const isDeal = dealMode ?? showDealStyle
   
-  // 使用derived_status判断是否可购买（统一状态模型）
-  const currentDerivedStatus = derived_status || getDerivedStatus({ status, stock, scheduled_at })
-  const isAvailable = isProductAvailable({ status, stock, derived_status: currentDerivedStatus, scheduled_at })
+  // P0 统一状态模型：使用 derived_status 判断是否可购买
+  // 派生状态由 getDerivedStatus() 根据 status + stock 计算
+  const currentDerivedStatus = derived_status || getDerivedStatus({ status, stock })
+  const isAvailable = currentDerivedStatus === 'ON_SALE'
   
-  // 明确区分 4 种状态
-  const isScheduled = currentDerivedStatus === 'SCHEDULED'
-  const isSoldOut = currentDerivedStatus === 'SOLD_OUT'
+  // 简化状态判断：只有可售和不可售两种情况
   const isOffSale = currentDerivedStatus === 'OFF_SALE'
 
   // Toast 自动消失
@@ -112,132 +113,103 @@ export default function ProductCard({
     }
   }
 
-  // 图片和标签区域（复用）
-  const ImageSection = () => (
-    <div className="relative h-48 bg-gray-100 overflow-hidden">
-      <div 
-        className="w-full h-full bg-cover bg-center group-hover:scale-110 transition-transform duration-300"
-        style={{ backgroundImage: `url(${image})` }}
-      />
-      {/* 特惠标签 - 左上角 */}
-      {isDeal && (
-        <div className="absolute top-2.5 left-2.5 deal-badge z-10">
-          🔥 限时特惠
-        </div>
-      )}
-      {/* badge 字段已从数据库中移除，不再显示 */}
-      {/* 折扣标签 */}
-      {discount > 0 && (
-        <div className="absolute top-2 right-2 bg-orange-500 text-white px-2 py-1 rounded text-xs font-semibold z-10">
-          -{discount}%
-        </div>
-      )}
-    </div>
-  )
-
-  // 内容区域（复用）
-  const ContentSection = () => (
-    <div className="p-4">
-      {/* 产品名称 */}
-      <h3 className="text-lg font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-        {name}
-      </h3>
-
-      {/* rating 和 reviews 字段已从数据库中移除，不再显示评分和评价 */}
-      {/* {reviews > 0 && (
-        <div className="flex items-center mb-2">
-          <span className="text-sm text-gray-600">{reviews} 条评价</span>
-        </div>
-      )} */}
-
-      {/* 价格 */}
-      <div className="flex items-center space-x-2 mb-2">
-        <span className="text-2xl font-bold text-red-600">{formatPriceUSD(currentPrice)}</span>
-        {originalPrice > currentPrice && (
-          <span className="text-sm text-gray-500 line-through">{formatPriceUSD(originalPrice)}</span>
-        )}
-      </div>
-      
-      {/* 成色说明 */}
-      {condition && (
-        <div className="mb-3">
-          <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">
-            成色：{getConditionText()}
-          </span>
-        </div>
-      )}
-
-      {/* SCHEDULED 状态提示 */}
-      {isScheduled && scheduled_at && (
-        <div className="mb-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-xs text-blue-700 font-medium">
-            {getDerivedStatusText('SCHEDULED', scheduled_at)}
-          </p>
-        </div>
-      )}
-
-      {/* SOLD_OUT 状态提示 */}
-      {isSoldOut && (
-        <div className="mb-2 px-3 py-2 bg-orange-50 border border-orange-200 rounded-lg">
-          <p className="text-xs text-orange-700 font-medium">
-            商品已售空
-          </p>
-        </div>
-      )}
-
-      {/* OFF_SALE 状态提示（虽然 API 已过滤，但为了完整性保留） */}
-      {isOffSale && (
-        <div className="mb-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-          <p className="text-xs text-gray-700 font-medium">
-            商品已下架
-          </p>
-        </div>
-      )}
-
-      {/* 加入购物车按钮 - 根据状态禁用 */}
-      <button
-        onClick={handleAddToCart}
-        disabled={!isAvailable || isScheduled || isSoldOut || isOffSale}
-        className={`w-full px-4 py-2 rounded-lg font-semibold transition-colors text-sm relative ${
-          isAvailable && !isScheduled && !isSoldOut && !isOffSale
-            ? 'bg-orange-500 text-white hover:bg-orange-600 cursor-pointer'
-            : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-        }`}
-      >
-        {isScheduled 
-          ? '即将上架' 
-          : isSoldOut 
-            ? '已售空' 
-            : isOffSale 
-              ? '已下架' 
-              : isAvailable 
-                ? '加入购物车' 
-                : '暂时缺货'}
-        {/* Toast 提示 */}
-        {showToast && (
-          <div className="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-3 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap animate-fade-in z-10">
-            已加入购物车
-          </div>
-        )}
-      </button>
-    </div>
-  )
-
   return (
-    <Link href={link} className="group block">
-      {isDeal ? (
-        <div className="deal-gradient-border">
-          <div className="bg-white rounded-xl shadow-md overflow-hidden">
-            <ImageSection />
-            <ContentSection />
+    <Link href={link} className="group block h-full">
+      <Card className={`h-full overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1 ${
+        isDeal ? 'ring-2 ring-orange-400 ring-offset-2' : ''
+      }`}>
+        {/* 图片区域 - 占 Card 高度的 50%~60% */}
+        <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+          <div 
+            className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
+            style={{ backgroundImage: `url(${image || PLACEHOLDER_IMAGE})` }}
+          />
+          
+          {/* 标签区域 */}
+          <div className="absolute top-3 left-3 right-3 flex justify-between items-start">
+            {/* 左侧：特惠标签 */}
+            {isDeal && (
+              <Badge className="bg-gradient-to-r from-orange-500 to-red-500 text-white border-0 shadow-md">
+                🔥 限时特惠
+              </Badge>
+            )}
+            
+            {/* 右侧：折扣标签 */}
+            {discount > 0 && (
+              <Badge variant="destructive" className="ml-auto shadow-md">
+                -{discount}%
+              </Badge>
+            )}
           </div>
+
+          {/* 缺货遮罩 */}
+          {isOffSale && (
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <Badge variant="secondary" className="text-sm px-4 py-1">
+                暂时缺货
+              </Badge>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-200">
-          <ImageSection />
-          <ContentSection />
-        </div>
-      )}
+
+        {/* 内容区域 */}
+        <CardContent className="p-5">
+          {/* 产品名称 - 最多 2 行 */}
+          <h3 className="font-semibold text-foreground line-clamp-2 mb-2 group-hover:text-primary transition-colors min-h-[2.5rem]">
+            {name}
+          </h3>
+
+          {/* 简短参数说明（成色） */}
+          {condition && (
+            <p className="text-xs text-muted-foreground mb-3">
+              成色：{getConditionText()}
+            </p>
+          )}
+
+          {/* 价格区域 - 视觉权重最高 */}
+          <div className="flex items-baseline gap-2 mb-4">
+            <span className="text-2xl font-bold text-primary">
+              {formatPriceUSD(currentPrice)}
+            </span>
+            {originalPrice > currentPrice && (
+              <span className="text-sm text-muted-foreground line-through">
+                {formatPriceUSD(originalPrice)}
+              </span>
+            )}
+          </div>
+
+          {/* 加入购物车按钮 - Card 内最显眼的元素 */}
+          <div className="relative">
+            <ActionButton
+              onClick={handleAddToCart}
+              disabled={!isAvailable}
+              className="w-full h-10"
+              variant={isAvailable ? 'primary' : 'secondary'}
+            >
+              {isAvailable ? (
+                <span className="flex items-center gap-2">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  加入购物车
+                </span>
+              ) : '暂时缺货'}
+            </ActionButton>
+            
+            {/* Toast 提示 */}
+            {showToast && (
+              <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm whitespace-nowrap animate-in fade-in slide-in-from-bottom-2 z-20">
+                <span className="flex items-center gap-2">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  已加入购物车
+                </span>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </Link>
   )
 }

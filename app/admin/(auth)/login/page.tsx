@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import { FormInput, FormField } from '@/components/admin/Form'
+import BrandLogo from '@/components/BrandLogo'
 
 export default function AdminLoginPage() {
   const router = useRouter()
@@ -169,6 +170,11 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
       <div className="max-w-md w-full">
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8">
+          <div className="flex justify-center mb-6">
+            <Link href="/">
+              <BrandLogo variant="full" />
+            </Link>
+          </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">后台登录</h1>
           <p className="text-gray-600 text-center mb-6">管理员登录入口</p>
 

@@ -44,16 +44,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 验证商品是否存在
+    // 验证商品是否存在，并获取上下架状态（统一用 is_active）
     const { data: product, error: productError } = await supabase
       .from('products')
-      .select('id')
+      .select('id, name, is_active')
       .eq('id', body.product_id)
       .single()
 
     if (productError || !product) {
       return NextResponse.json(
         { data: null, error: '商品不存在' },
+        { status: 400 }
+      )
+    }
+
+    // P0 约束：只有已上架（is_active !== false）的商品才能启用热门推荐
+    const isActive = body.is_active !== undefined ? body.is_active : true
+    if (isActive && (product as { is_active?: boolean }).is_active === false) {
+      return NextResponse.json(
+        { data: null, error: '该商品已下架，无法加入热门推荐。请先将商品设为「上架」后再添加。' },
         { status: 400 }
       )
     }

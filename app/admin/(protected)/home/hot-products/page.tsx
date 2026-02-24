@@ -10,6 +10,7 @@ import type { HotProduct, CreateHotProductInput } from '@/types/homeContent'
 interface Product {
   id: string
   name: string
+  status: string  // P0: 用于显示商品状态
   price_current: number | null
   price_original: number | null
   image_url?: string | null
@@ -33,13 +34,15 @@ export default function HotProductsPage() {
     order_index: 0,
   })
 
-  // 加载商品列表（用于下拉选择，排除已在热销列表中的商品）
+  // 加载商品列表（用于下拉选择）
+  // P0 约束：只显示 status = 'active' 的商品，排除已在热销列表中的商品
   const loadProducts = async () => {
     try {
       setProductsLoading(true)
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, price_current, price_original, image_url')
+        .select('id, name, status, price_current, price_original, image_url')
+        .eq('status', 'active')  // P0: 只加载已上架的商品
         .order('name', { ascending: true })
 
       if (error) {
@@ -490,9 +493,12 @@ export default function HotProductsPage() {
                 )}
                 {products.length === 0 && !productsLoading && (
                   <p className="mt-1 text-sm text-muted">
-                    所有商品已添加到热销产品列表中
+                    没有可选商品。可能原因：所有已上架商品都已添加，或没有已上架的商品。
                   </p>
                 )}
+                <p className="mt-1 text-xs text-muted">
+                  💡 仅显示已上架（status=active）的商品
+                </p>
               </div>
 
               {/* 排序索引 */}

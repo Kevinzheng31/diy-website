@@ -14,16 +14,20 @@ interface Product {
   image_url?: string | null
 }
 
-// 今日特价类型
+// 今日特价类型（使用新的 daily_deals 表结构）
 interface DailyDeal {
   id: string
   product_id: string
-  order_index: number
-  sort?: number // 兼容旧字段
+  original_price: number
+  deal_price: number
+  discount_percent: number
+  saved_amount: number
+  sort_order: number
   is_active: boolean
   start_at: string
   end_at: string | null
   created_at: string
+  updated_at: string
   product?: Product
 }
 
@@ -38,14 +42,33 @@ export default function DailyDealsPage() {
   const [updatingItems, setUpdatingItems] = useState<Set<string>>(new Set())
   const { showToast } = useToast()
 
-  // 表单数据
+  // 表单数据（包含价格字段）
   const [formData, setFormData] = useState({
     product_id: '',
-    order_index: 0,
+    original_price: '',
+    deal_price: '',
+    sort_order: 0,
     is_active: true,
     start_at: new Date().toISOString().slice(0, 16), // datetime-local 格式
     end_at: '', // 可选，空字符串表示不设置结束时间
   })
+
+  // 计算折扣和节省金额
+  const calculateDiscount = () => {
+    const original = parseFloat(formData.original_price) || 0
+    const deal = parseFloat(formData.deal_price) || 0
+    if (original <= 0 || deal <= 0 || deal >= original) {
+      return { discountPercent: 0, savedAmount: 0 }
+    }
+    const discountPercent = ((original - deal) / original) * 100
+    const savedAmount = original - deal
+    return {
+      discountPercent: Math.round(discountPercent * 100) / 100,
+      savedAmount: Math.round(savedAmount * 100) / 100
+    }
+  }
+
+  const { discountPercent, savedAmount } = calculateDiscount()
 
   // 加载商品列表（用于下拉选择）
   const loadProducts = async () => {
@@ -129,14 +152,8 @@ export default function DailyDealsPage() {
         throw new Error(result.error || '加载失败')
       }
 
-      // 统一字段名：确保使用 order_index
-      const normalizedDeals = (result.data || []).map((deal: any) => ({
-        ...deal,
-        order_index: deal.order_index ?? deal.sort ?? 0,
-      }))
-
-      console.log('[DailyDealsAdmin] loaded', normalizedDeals.length, 'deals')
-      setDeals(normalizedDeals)
+      console.log('[DailyDealsAdmin] loaded', (result.data || []).length, 'deals')
+      setDeals(result.data || [])
     } catch (err: any) {
       console.error('加载今日特价失败:', err)
       setError(err.message || '加载失败')
@@ -158,11 +175,13 @@ export default function DailyDealsPage() {
   // 打开新增模态框
   const handleAdd = () => {
     const maxOrder = deals.length > 0 
-      ? Math.max(...deals.map(d => d.order_index ?? d.sort ?? 0)) 
+      ? Math.max(...deals.map(d => d.sort_order)) 
       : 0
     setFormData({
       product_id: '',
-      order_index: maxOrder + 1,
+      original_price: '',
+      deal_price: '',
+      sort_order: maxOrder + 1,
       is_active: true,
       start_at: new Date().toISOString().slice(0, 16),
       end_at: '',
@@ -176,7 +195,9 @@ export default function DailyDealsPage() {
     setShowModal(false)
     setFormData({
       product_id: '',
-      order_index: 0,
+      original_price: '',
+      deal_price: '',
+      sort_order: 0,
       is_active: true,
       start_at: new Date().toISOString().slice(0, 16),
       end_at: '',
@@ -194,13 +215,31 @@ export default function DailyDealsPage() {
         throw new Error('请先登录')
       }
 
+      // 验证价格
+      const originalPrice = parseFloat(formData.original_price)
+      const dealPrice = parseFloat(formData.deal_price)
+
+      if (!originalPrice || originalPrice <= 0) {
+        throw new Error('原价必须大于0')
+      }
+
+      if (!dealPrice || dealPrice <= 0) {
+        throw new Error('特价必须大于0')
+      }
+
+      if (dealPrice >= originalPrice) {
+        throw new Error('特价必须小于原价')
+      }
+
       // 转换时间格式：datetime-local -> ISO string
       const startAt = new Date(formData.start_at).toISOString()
       const endAt = formData.end_at ? new Date(formData.end_at).toISOString() : null
 
       const payload = {
         product_id: formData.product_id,
-        order_index: formData.order_index,
+        original_price: originalPrice,
+        deal_price: dealPrice,
+        sort_order: formData.sort_order,
         is_active: formData.is_active,
         start_at: startAt,
         end_at: endAt,
@@ -285,7 +324,9 @@ export default function DailyDealsPage() {
         },
         body: JSON.stringify({
           product_id: deal.product_id,
-          order_index: deal.order_index ?? deal.sort ?? 0,
+          original_price: deal.original_price,
+          deal_price: deal.deal_price,
+          sort_order: deal.sort_order,
           is_active: !deal.is_active,
           start_at: deal.start_at,
           end_at: deal.end_at,
@@ -333,7 +374,9 @@ export default function DailyDealsPage() {
         },
         body: JSON.stringify({
           product_id: deal.product_id,
-          order_index: newSort,
+          original_price: deal.original_price,
+          deal_price: deal.deal_price,
+          sort_order: newSort,
           is_active: deal.is_active,
           start_at: deal.start_at,
           end_at: deal.end_at,
@@ -348,9 +391,9 @@ export default function DailyDealsPage() {
 
       setDeals(prev => prev.map(item => 
         item.id === deal.id 
-          ? { ...item, order_index: newSort }
+          ? { ...item, sort_order: newSort }
           : item
-      ).sort((a, b) => (a.order_index ?? a.sort ?? 0) - (b.order_index ?? b.sort ?? 0)))
+      ).sort((a, b) => a.sort_order - b.sort_order))
     } catch (err: any) {
       console.error('更新排序失败:', err)
       showToast(err.message || '更新排序失败', 'error')
@@ -448,7 +491,7 @@ export default function DailyDealsPage() {
                 deals.map((deal) => {
                   const product = deal.product
                   const isUpdating = updatingItems.has(deal.id)
-                  const orderIndex = deal.order_index ?? deal.sort ?? 0
+                  const sortOrder = deal.sort_order
 
                   // 格式化时间显示
                   const formatDateTime = (dateStr: string | null) => {
@@ -474,7 +517,7 @@ export default function DailyDealsPage() {
                           <input
                             type="number"
                             min="0"
-                            value={orderIndex}
+                            value={sortOrder}
                             onChange={(e) => {
                               const newSort = parseInt(e.target.value) || 0
                               handleUpdateSort(deal, newSort)
@@ -501,13 +544,18 @@ export default function DailyDealsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-primary">
-                        {product?.price_current ? `$${product.price_current.toFixed(2)}` : '-'}
-                        {product?.price_original && product.price_original > (product.price_current || 0) && (
-                          <span className="ml-2 text-xs text-muted line-through">
-                            ${product.price_original.toFixed(2)}
-                          </span>
-                        )}
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <div className="flex flex-col gap-1">
+                          <div className="text-primary font-semibold">
+                            ${deal.deal_price.toFixed(2)}
+                          </div>
+                          <div className="text-muted line-through text-xs">
+                            ${deal.original_price.toFixed(2)}
+                          </div>
+                          <div className="text-xs text-green-600">
+                            节省 ${deal.saved_amount.toFixed(2)} ({deal.discount_percent.toFixed(1)}%)
+                          </div>
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-muted">
                         {formatDateTime(deal.start_at)}
@@ -577,8 +625,13 @@ export default function DailyDealsPage() {
                     value={formData.product_id}
                     onChange={(e) => {
                       const selectedId = e.target.value
-                      console.log('[DailyDealsAdmin] selected product_id:', selectedId)
-                      setFormData({ ...formData, product_id: selectedId })
+                      const selectedProduct = products.find(p => p.id === selectedId)
+                      setFormData({ 
+                        ...formData, 
+                        product_id: selectedId,
+                        // 自动填充原价（可编辑）
+                        original_price: selectedProduct?.price_original?.toString() || '',
+                      })
                     }}
                     className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
@@ -586,7 +639,7 @@ export default function DailyDealsPage() {
                     <option value="">请选择商品</option>
                     {products.map((product) => (
                       <option key={product.id} value={product.id}>
-                        {product.name} (${product.price_current || 0})
+                        {product.name} (原价: ${product.price_original || 0})
                       </option>
                     ))}
                   </select>
@@ -598,6 +651,60 @@ export default function DailyDealsPage() {
                 )}
               </div>
 
+              {/* 原价 */}
+              <div>
+                <label className="block text-sm font-medium text-primary mb-1">
+                  原价（快照） <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={formData.original_price}
+                  onChange={(e) => setFormData({ ...formData, original_price: e.target.value })}
+                  className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+                <p className="mt-1 text-sm text-muted">商品的原价快照（可编辑）</p>
+              </div>
+
+              {/* 特价 */}
+              <div>
+                <label className="block text-sm font-medium text-primary mb-1">
+                  今日特价 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={formData.deal_price}
+                  onChange={(e) => setFormData({ ...formData, deal_price: e.target.value })}
+                  className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+                <p className="mt-1 text-sm text-muted">特价必须小于原价</p>
+              </div>
+
+              {/* 自动计算的折扣信息 */}
+              {formData.original_price && formData.deal_price && 
+               parseFloat(formData.original_price) > 0 && 
+               parseFloat(formData.deal_price) > 0 && 
+               parseFloat(formData.deal_price) < parseFloat(formData.original_price) && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="text-sm font-medium text-blue-900 mb-2">折扣信息（自动计算）</div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted">折扣百分比：</span>
+                      <span className="ml-2 font-semibold text-blue-700">{discountPercent.toFixed(2)}%</span>
+                    </div>
+                    <div>
+                      <span className="text-muted">节省金额：</span>
+                      <span className="ml-2 font-semibold text-green-700">${savedAmount.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* 排序索引 */}
               <div>
                 <label className="block text-sm font-medium text-primary mb-1">
@@ -606,8 +713,8 @@ export default function DailyDealsPage() {
                 <input
                   type="number"
                   min="0"
-                  value={formData.order_index}
-                  onChange={(e) => setFormData({ ...formData, order_index: parseInt(e.target.value) || 0 })}
+                  value={formData.sort_order}
+                  onChange={(e) => setFormData({ ...formData, sort_order: parseInt(e.target.value) || 0 })}
                   className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <p className="mt-1 text-sm text-muted">数字越小越靠前</p>

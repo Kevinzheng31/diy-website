@@ -1,18 +1,12 @@
 import ProductDetail from '@/components/ProductDetail'
-import { loadProductServer } from '@/utils/productLoaderServer'
+import { loadProductWithActiveDeal } from '@/utils/productLoaderServer'
 import { notFound } from 'next/navigation'
 
-// 从数据库或 mock 数据获取产品
-async function getProduct(id: string) {
-  // 优先从数据库查询，如果数据库没有则 fallback 到 mock 数据
-  const product = await loadProductServer(id)
-  
-  if (!product) {
-    // 如果都找不到，返回 404
-    notFound()
-  }
-  
-  return product
+/** 同时加载商品与当日有效今日特价，供详情页展示与首页今日特价一致的价格/折扣/库存 */
+async function getProductWithDeal(id: string) {
+  const { product, activeDeal } = await loadProductWithActiveDeal(id)
+  if (!product) notFound()
+  return { product, activeDeal }
 }
 
 export default async function ProductPage({
@@ -20,12 +14,7 @@ export default async function ProductPage({
 }: {
   params: { id: string }
 }) {
-  const product = await getProduct(params.id)
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <ProductDetail product={product} />
-    </div>
-  )
+  const { product, activeDeal } = await getProductWithDeal(params.id)
+  return <ProductDetail product={product} activeDeal={activeDeal} />
 }
 

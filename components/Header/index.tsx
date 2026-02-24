@@ -5,11 +5,19 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useAuth } from '@/store/authStore'
-import SearchSuggestions from '@/components/search/SearchSuggestions'
+import { useHomeRefresh } from '@/components/HomeRefreshContext'
+import SearchSuggestions, { saveRecentSearch } from '@/components/search/SearchSuggestions'
+import MegaMenu from '@/components/MegaMenu'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import BrandLogo from '@/components/BrandLogo'
+import { BRAND_NAME } from '@/config/brand'
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false)
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const pathname = usePathname()
@@ -19,6 +27,7 @@ export default function Header() {
   const itemCount = getItemCount()
   const userMenuRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const { triggerHomeRefresh } = useHomeRefresh()
 
   // 点击外部关闭用户菜单
   useEffect(() => {
@@ -50,340 +59,354 @@ export default function Header() {
   }
 
   return (
-    <header className="bg-white shadow-md sticky top-0 z-50">
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link href="/" className="flex items-center space-x-2">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-xl">DIY</span>
-            </div>
-            <span className="text-xl font-bold text-gray-900">电脑DIY平台</span>
-          </Link>
+    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 pointer-events-none">
+      <div className="h-[72px] flex items-center px-4 md:px-6 pointer-events-none">
+        {/* 品牌门头：点击 Logo 触发“真实刷新”体验（见 HomeRefreshContext） */}
+        <div className="shrink-0 mr-4 md:mr-0 pointer-events-auto">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault()
+              triggerHomeRefresh()
+            }}
+            className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
+            aria-label={`${BRAND_NAME}，点击刷新首页`}
+          >
+            <BrandLogo variant="header" priority />
+          </button>
+        </div>
 
-          {/* 桌面端导航菜单 */}
-          <nav className="hidden md:flex items-center space-x-6">
-            <Link 
-              href="/" 
-              className={`transition-colors ${
-                isActive('/') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              首页
-            </Link>
-            <Link 
-              href="/deals?from=super" 
-              className={`nav-deals-button ${
-                isActive('/deals') ? 'nav-deals-active' : ''
-              }`}
-            >
-              超级特惠
-            </Link>
-            <Link 
-              href="/build-center" 
-              className={`transition-colors ${
-                isActive('/build-center') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              装机中心
-            </Link>
-            <Link 
-              href="/products" 
-              className={`transition-colors ${
-                isActive('/products') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
+        {/* 桌面端导航：与 Logo 留足间距 */}
+        <nav className="hidden md:flex items-center gap-6 text-sm ml-12 pointer-events-auto">
+          <Link 
+            href="/" 
+            className={`transition-colors hover:text-foreground/80 ${
+              isActive('/') ? 'text-foreground font-medium' : 'text-foreground/60'
+            }`}
+          >
+            首页
+          </Link>
+          <Link 
+            href="/deals?from=super" 
+            className={`transition-colors hover:text-foreground/80 flex items-center gap-1 ${
+              isActive('/deals') ? 'text-foreground font-medium' : 'text-foreground/60'
+            }`}
+          >
+            <span className="text-orange-500">🔥</span>
+            超级特惠
+          </Link>
+          <Link 
+            href="/build-center" 
+            className={`transition-colors hover:text-foreground/80 ${
+              isActive('/build-center') ? 'text-foreground font-medium' : 'text-foreground/60'
+            }`}
+          >
+            装机中心
+          </Link>
+          {/* 产品分类 - 使用 static 定位的外层容器包裹按钮和 MegaMenu */}
+          <div
+            className="relative"
+            onMouseEnter={() => setIsMegaMenuOpen(true)}
+            onMouseLeave={() => setIsMegaMenuOpen(false)}
+          >
+            {/* 一级菜单按钮 */}
+            <button 
+              className={`transition-colors hover:text-foreground/80 flex items-center gap-1 ${
+                isActive('/products') ? 'text-foreground font-medium' : 'text-foreground/60'
               }`}
             >
               产品分类
-            </Link>
-            <Link 
-              href="/orders" 
-              className={`transition-colors ${
-                isActive('/orders') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              我的订单
-            </Link>
-            <Link 
-              href="/help" 
-              className={`transition-colors ${
-                isActive('/help') 
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600 pb-1' 
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
-            >
-              帮助中心
-            </Link>
-          </nav>
+              <svg 
+                className={`w-4 h-4 transition-transform ${isMegaMenuOpen ? 'rotate-180' : ''}`} 
+                fill="none" 
+                stroke="currentColor" 
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            
+            {/* MegaMenu 下拉菜单 - 作为父级容器的子节点 */}
+            <MegaMenu 
+              isOpen={isMegaMenuOpen} 
+              onClose={() => setIsMegaMenuOpen(false)} 
+            />
+          </div>
+          <Link 
+            href="/orders" 
+            className={`transition-colors hover:text-foreground/80 ${
+              isActive('/orders') ? 'text-foreground font-medium' : 'text-foreground/60'
+            }`}
+          >
+            我的订单
+          </Link>
+          <Link 
+            href="/help" 
+            className={`transition-colors hover:text-foreground/80 ${
+              isActive('/help') ? 'text-foreground font-medium' : 'text-foreground/60'
+            }`}
+          >
+            帮助中心
+          </Link>
+        </nav>
 
-          {/* 搜索框和用户操作 */}
-          <div className="hidden md:flex items-center space-x-4 flex-1 max-w-md ml-8">
-            <div className="relative flex-1">
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onFocus={() => setIsSuggestionsOpen(true)}
-                placeholder="搜索产品..."
-                className="w-full px-4 py-2 bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent caret-gray-900"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const query = (e.target as HTMLInputElement).value.trim()
-                    if (query) {
-                      setIsSuggestionsOpen(false)
-                      router.push(`/search?q=${encodeURIComponent(query)}`)
-                    }
-                  }
-                }}
-              />
-              <button
-                onClick={(e) => {
-                  e.preventDefault()
-                  const query = searchInput.trim()
+        {/* 搜索框 - 中间 */}
+        <div className="flex flex-1 items-center justify-center px-4 md:px-8 pointer-events-auto">
+          <div className="relative w-full max-w-md">
+            <svg 
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <Input
+              ref={searchInputRef}
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onFocus={() => setIsSuggestionsOpen(true)}
+              placeholder="搜索产品..."
+              className="w-full pl-10 pr-4 h-9 bg-muted/50"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const query = (e.target as HTMLInputElement).value.trim()
                   if (query) {
                     setIsSuggestionsOpen(false)
+                    saveRecentSearch(query)
                     router.push(`/search?q=${encodeURIComponent(query)}`)
                   }
-                }}
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
-              >
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </button>
+                }
+              }}
+            />
 
-              {/* 搜索建议面板 */}
-              <SearchSuggestions
-                isOpen={isSuggestionsOpen}
-                onClose={() => setIsSuggestionsOpen(false)}
-                onSelectSuggestion={(keyword) => {
-                  setSearchInput(keyword)
-                  setIsSuggestionsOpen(false)
-                  router.push(`/search?q=${encodeURIComponent(keyword)}`)
-                }}
-                onOpenFilter={() => {
-                  // 触发全局事件或回调，让页面打开 FilterDrawer
-                  // 这里先关闭建议面板，然后触发自定义事件
-                  setIsSuggestionsOpen(false)
-                  window.dispatchEvent(new CustomEvent('openFilterDrawer'))
-                }}
-              />
-            </div>
+            {/* 搜索建议面板 */}
+            <SearchSuggestions
+              isOpen={isSuggestionsOpen}
+              onClose={() => setIsSuggestionsOpen(false)}
+              onSelectSuggestion={(keyword) => {
+                setSearchInput(keyword)
+                setIsSuggestionsOpen(false)
+                saveRecentSearch(keyword)
+                router.push(`/search?q=${encodeURIComponent(keyword)}`)
+              }}
+            />
           </div>
+        </div>
 
-          {/* 用户中心和购物车 */}
-          <div className="hidden md:flex items-center space-x-4">
-            <Link href="/cart" className="relative p-2 text-gray-700 hover:text-blue-600 transition-colors inline-flex items-center justify-center">
-              <svg className="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="24" height="24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-              {/* 购物车数量徽标 - 只在已加载且数量大于0时显示 */}
-              {isCartHydrated && itemCount > 0 && (
-                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full min-w-[20px] h-5 flex items-center justify-center px-1">
-                  {itemCount > 99 ? '99+' : itemCount}
-                </span>
-              )}
-            </Link>
+        {/* 用户中心和购物车 - 右侧 */}
+        <div className="flex items-center gap-2 pointer-events-auto">
+          {/* 购物车 */}
+          <Link 
+            href="/cart" 
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            {/* 购物车数量徽标 */}
+            {isCartHydrated && itemCount > 0 && (
+              <Badge 
+                variant="destructive" 
+                className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1.5 flex items-center justify-center text-xs"
+              >
+                {itemCount > 99 ? '99+' : itemCount}
+              </Badge>
+            )}
+          </Link>
 
-            {/* 用户菜单 */}
-            {isAuthHydrated && (
-              <>
-                {currentUser ? (
-                  <div className="relative" ref={userMenuRef}>
-                    <button
-                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                      className="flex items-center space-x-2 px-4 py-2 text-gray-700 hover:text-blue-600 transition-colors"
-                    >
-                      <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
+          {/* 用户菜单 */}
+          {isAuthHydrated && (
+            <>
+              {currentUser ? (
+                <div className="relative hidden md:block" ref={userMenuRef}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    className="gap-2"
+                  >
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10">
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
-                      <span className="text-sm font-medium">你好，{currentUser.name}</span>
-                      <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
+                    </div>
+                    <span className="text-sm">{currentUser.name}</span>
+                    <svg className="h-4 w-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </Button>
 
-                    {/* 下拉菜单 */}
-                    {isUserMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
-                        <button
-                          onClick={handleLogout}
-                          className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                        >
-                          退出登录
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <Link href="/login" className="px-4 py-2 text-gray-700 hover:text-blue-600 transition-colors">
-                      登录
-                    </Link>
-                    <Link href="/register" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-                      注册
-                    </Link>
-                  </>
-                )}
-              </>
-            )}
-          </div>
+                  {/* 下拉菜单 */}
+                  {isUserMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-48 rounded-xl border bg-popover p-1 shadow-lg">
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent transition-colors"
+                      >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        退出登录
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="hidden md:flex items-center gap-2">
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href="/login">登录</Link>
+                  </Button>
+                  <Button size="sm" asChild>
+                    <Link href="/register">注册</Link>
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
 
           {/* 移动端菜单按钮 */}
-          <button
-            className="md:hidden p-2 text-gray-700"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="md:hidden h-9 w-9 p-0"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
           >
-            <svg className="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="24" height="24">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMenuOpen ? (
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               ) : (
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               )}
             </svg>
-          </button>
+          </Button>
         </div>
+      </div>
 
-        {/* 移动端菜单 */}
-        {isMenuOpen && (
-          <div className="md:hidden py-4 border-t">
-            {/* 移动端搜索框 */}
-            <div className="px-4 mb-4">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="搜索产品..."
-                  className="w-full px-4 py-2 bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent caret-gray-900"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const query = (e.target as HTMLInputElement).value.trim()
-                      if (query) {
-                        setIsMenuOpen(false)
-                        window.location.href = `/search?q=${encodeURIComponent(query)}`
-                      }
-                    }
-                  }}
-                />
-                <button
-                  onClick={(e) => {
-                    e.preventDefault()
-                    const input = (e.currentTarget.parentElement?.querySelector('input') as HTMLInputElement)
-                    const query = input?.value.trim()
+      {/* 移动端菜单 */}
+      {isMenuOpen && (
+        <div className="md:hidden border-t bg-background">
+          {/* 移动端搜索框 */}
+          <div className="p-4">
+            <div className="relative">
+              <svg 
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                fill="none" 
+                stroke="currentColor" 
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <Input
+                type="search"
+                placeholder="搜索产品..."
+                className="w-full pl-10"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const query = (e.target as HTMLInputElement).value.trim()
                     if (query) {
                       setIsMenuOpen(false)
+                      saveRecentSearch(query)
                       window.location.href = `/search?q=${encodeURIComponent(query)}`
                     }
-                  }}
-                  className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
-                >
-                  <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </button>
-              </div>
+                  }
+                }}
+              />
             </div>
-            <nav className="flex flex-col space-y-3">
-              <Link 
-                href="/" 
-                className={`transition-colors py-2 ${
-                  isActive('/') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                首页
-              </Link>
-              <Link 
-                href="/deals?from=super" 
-                className={`nav-deals-button ${
-                  isActive('/deals') ? 'nav-deals-active' : ''
-                }`}
-              >
-                超级特惠
-              </Link>
-              <Link 
-                href="/build-center" 
-                className={`transition-colors py-2 ${
-                  isActive('/build-center') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                装机中心
-              </Link>
-              <Link 
-                href="/products" 
-                className={`transition-colors py-2 ${
-                  isActive('/products') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                产品分类
-              </Link>
-              <Link 
-                href="/orders" 
-                className={`transition-colors py-2 ${
-                  isActive('/orders') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                我的订单
-              </Link>
-              <Link 
-                href="/help" 
-                className={`transition-colors py-2 ${
-                  isActive('/help') 
-                    ? 'text-blue-600 font-semibold bg-blue-50 rounded px-2' 
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
-              >
-                帮助中心
-              </Link>
-              <div className="pt-4 border-t space-y-2">
-                {isAuthHydrated && (
-                  <>
-                    {currentUser ? (
-                      <>
-                        <div className="px-4 py-2 text-sm text-gray-700">
-                          你好，{currentUser.name}
-                        </div>
-                        <Link href="/orders" className="block text-center px-4 py-2 text-gray-700 hover:text-blue-600 transition-colors">
-                          我的订单
-                        </Link>
-                        <button
-                          onClick={handleLogout}
-                          className="w-full text-center px-4 py-2 text-gray-700 hover:text-blue-600 transition-colors"
-                        >
-                          退出登录
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <Link href="/login" className="block text-center px-4 py-2 text-gray-700 hover:text-blue-600 transition-colors">
-                          登录
-                        </Link>
-                        <Link href="/register" className="block text-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-                          注册
-                        </Link>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            </nav>
           </div>
-        )}
-      </div>
+
+          <nav className="flex flex-col px-4 pb-4 space-y-1">
+            <Link 
+              href="/" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              首页
+            </Link>
+            <Link 
+              href="/deals?from=super" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/deals') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <span>🔥</span> 超级特惠
+            </Link>
+            <Link 
+              href="/build-center" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/build-center') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              装机中心
+            </Link>
+            <Link 
+              href="/products" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/products') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              产品分类
+            </Link>
+            <Link 
+              href="/orders" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/orders') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              我的订单
+            </Link>
+            <Link 
+              href="/help" 
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                isActive('/help') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              帮助中心
+            </Link>
+
+            <div className="pt-4 mt-4 border-t space-y-2">
+              {isAuthHydrated && (
+                <>
+                  {currentUser ? (
+                    <>
+                      <div className="px-3 py-2 text-sm text-muted-foreground">
+                        你好，{currentUser.name}
+                      </div>
+                      <button
+                        onClick={() => {
+                          handleLogout()
+                          setIsMenuOpen(false)
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent transition-colors"
+                      >
+                        退出登录
+                      </button>
+                    </>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <Button variant="outline" asChild className="w-full">
+                        <Link href="/login" onClick={() => setIsMenuOpen(false)}>登录</Link>
+                      </Button>
+                      <Button asChild className="w-full">
+                        <Link href="/register" onClick={() => setIsMenuOpen(false)}>注册</Link>
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </nav>
+        </div>
+      )}
+
     </header>
   )
 }

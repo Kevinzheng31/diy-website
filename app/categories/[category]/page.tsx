@@ -43,7 +43,8 @@ function CategoryContent() {
     // 从 API 加载分类数据（包含图片）
     async function loadCategoryData() {
       try {
-        const response = await fetch('/api/categories')
+        // MVP 稳定性修复：禁用缓存，确保每次刷新都获取最新数据
+        const response = await fetch('/api/categories', { cache: 'no-store' })
         const result = await response.json()
         
         if (result.data && Array.isArray(result.data)) {
@@ -73,7 +74,8 @@ function CategoryContent() {
           // 或者直接使用 categoryRoute 作为 slug
           const categorySlug = categoryRoute
           
-          const response = await fetch(`/api/products?category=${encodeURIComponent(categorySlug)}`)
+          // MVP 稳定性修复：禁用缓存，确保每次刷新都获取最新状态
+          const response = await fetch(`/api/products?category=${encodeURIComponent(categorySlug)}`, { cache: 'no-store' })
           const result = await response.json()
 
           if (result.error) {
@@ -171,7 +173,6 @@ function CategoryContent() {
     categories: filterParams.category,
     brands: filterParams.brand,
     badges: filterParams.badge,
-    // rating 字段已从数据库中移除，不再使用 minRating 筛选
     inStock: filterParams.inStock === 'true',
     sort: filterParams.sort as any
   })
@@ -228,7 +229,6 @@ function CategoryContent() {
                     image={product.image}
                     originalPrice={product.originalPrice}
                     currentPrice={product.currentPrice}
-                    reviews={product.reviews}
                     badge={product.badge}
                     link={`/products/${product.id}`}
                   />

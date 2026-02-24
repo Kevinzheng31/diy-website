@@ -5,8 +5,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: '电脑DIY平台',
-  description: '专业的电脑DIY平台',
+  title: 'PC&Peripherals',
+  description: '专业的电脑硬件与周边选购与装机指南',
 }
 
 export default function RootLayout({

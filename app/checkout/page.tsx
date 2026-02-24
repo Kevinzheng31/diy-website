@@ -14,6 +14,7 @@ import { TAX_RATE, getTaxRatePercent } from '@/config/tax'
 import { formatPriceUSD } from '@/utils/price'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import { ActionButton } from '@/components/ui/action-button'
 
 interface FormData {
   name: string
@@ -267,8 +268,8 @@ function CheckoutContent() {
                 continue
               }
               
-              // P0修复：检查商品上架状态（status = 'on_shelf'）
-              if (product.status !== 'on_shelf') {
+              // P0修复：检查商品上架状态（status = 'active'）
+              if (product.status !== 'active') {
                 validationErrors.push(`商品 ${item.display?.name || productId} 已下架，无法购买`)
                 continue
               }
@@ -633,17 +634,15 @@ function CheckoutContent() {
                 </div>
 
                 {/* 提交订单按钮 */}
-                <button
+                <ActionButton
                   type="submit"
                   disabled={!isFormValid || isSubmitting}
-                  className={`w-full mt-6 px-6 py-3 rounded-lg font-semibold transition-colors ${
-                    isFormValid && !isSubmitting
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  }`}
+                  loading={isSubmitting}
+                  className="w-full mt-6 px-6 py-3"
+                  variant={isFormValid && !isSubmitting ? 'primary' : 'secondary'}
                 >
                   {isSubmitting ? '正在提交订单...' : '提交订单'}
-                </button>
+                </ActionButton>
 
                 {isBuildMode ? (
                   <Link

@@ -29,8 +29,7 @@ export async function GET(request: NextRequest) {
 
     // 查询热销产品，JOIN products 表获取商品信息，按 order_index 排序
     // 只返回启用的产品，不限制数量（返回所有启用的记录）
-    // 确保按 order_index 排序，保证返回顺序正确
-    // P0修复：JOIN时过滤掉不可售商品（status = 'active' AND stock > 0）
+    // 上下架统一用 is_active：仅排除 false，NULL 视为上架（与 064/065 一致）
     const { data, error } = await supabase
       .from('home_hot_products')
       .select(`
@@ -41,7 +40,7 @@ export async function GET(request: NextRequest) {
           image_url,
           price_current,
           price_original,
-          status,
+          is_active,
           stock
         )
       `)
@@ -56,14 +55,12 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // 过滤掉商品信息为空的数据，以及下架商品（修复：使用正确的状态值 ON_SALE）
-    // 注意：不过滤 price 或 image_url 为空的数据，因为商品可能存在但没有价格或图片
+    // 过滤掉商品信息为空的数据，以及明确下架商品（is_active === false）
     const activeHotProducts = (data || []).filter((item: HotProduct) => {
       if (!item.product) {
         return false
       }
-      // 修复：只返回在售商品（status = 'ON_SALE'），匹配当前数据库状态机
-      return item.product.status === 'ON_SALE'
+      return (item.product as { is_active?: boolean }).is_active !== false
     })
 
     // 记录商品ID列表（用于验证数据一致性）
@@ -81,8 +78,11 @@ export async function GET(request: NextRequest) {
       })))
     }
 
+    // 首页轻分页：最多返回 8 条数据
+    const limitedProducts = activeHotProducts.slice(0, 8)
+
     return NextResponse.json({
-      data: activeHotProducts,
+      data: limitedProducts,
       error: null
     })
   } catch (error: unknown) {

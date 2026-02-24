@@ -1,11 +1,11 @@
-# DIY 电脑装机电商平台（前端）  
-# DIY PC Builder E-Commerce Platform (Frontend)
+# PC&Peripherals 电脑装机电商平台（前端）  
+# PC&Peripherals E-Commerce Platform (Frontend)
 
 ## 📝 项目简介 | Project Overview
-这是一个用于在线选择与配置电脑配件的 DIY 装机电商平台（前端项目）。  
+这是一个用于在线选择与配置电脑配件的 PC&Peripherals 装机电商平台（前端项目）。  
 用户可以浏览商品、收藏配件、加入购物车、进行模拟结算，并获得基础的兼容性提示。
 
-This is a frontend project for a DIY PC builder e-commerce platform.  
+This is a frontend project for the PC&Peripherals e-commerce platform.  
 Users can browse products, add items to cart, manage favorites, go through a simulated checkout process, and receive basic compatibility tips.
 
 ---

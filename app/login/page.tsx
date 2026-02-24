@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/store/authStore'
+import BrandLogo from '@/components/BrandLogo'
 
 function LoginContent() {
   const router = useRouter()
@@ -70,6 +71,11 @@ function LoginContent() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
       <div className="max-w-md w-full">
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8">
+          <div className="flex justify-center mb-6">
+            <Link href="/">
+              <BrandLogo variant="full" />
+            </Link>
+          </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">登录</h1>
           <p className="text-gray-600 text-center mb-6">欢迎回来</p>
 

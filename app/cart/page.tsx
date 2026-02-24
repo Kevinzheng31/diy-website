@@ -1,29 +1,74 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
-import { getBuildById } from '@/data/recommendedBuilds'
-import { cartIdToBuildId, isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
+import { isBuildCartId, isCustomBuildCartId } from '@/utils/buildCartMapping'
 import { getCustomBuild } from '@/utils/customBuildStorage'
+import { cartQualifiesForAssemblyService } from '@/lib/cartAssemblyService'
+import { isAssemblyServiceEnabled, getAssemblyServicePrice } from '@/config/assemblyService'
 import CartItem from '@/components/CartItem'
 import BuildCartItem from '@/components/BuildCartItem'
 import CustomBuildCartItem from '@/components/CustomBuildCartItem'
 import Link from 'next/link'
 import { formatPriceUSD } from '@/utils/price'
-import { calculateTotalQuantity, calculateItemTypes } from '@/utils/cartNormalize'
+import { ActionButton } from '@/components/ui/action-button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Info } from 'lucide-react'
+
+const ASSEMBLY_STORAGE_KEY = 'cart-need-assembly'
 
 export default function CartPage() {
   const router = useRouter()
-  const { items, isHydrated, getItemCount } = useCart()
+  const { items, isHydrated, getSelectedTotal, getSelectedCount, getSelectedItems } = useCart()
   const requireAuth = useRequireAuth()
 
+  const showAssemblyOption = isHydrated && isAssemblyServiceEnabled() && cartQualifiesForAssemblyService(items)
+  const assemblyPrice = getAssemblyServicePrice()
+
+  const [needAssembly, setNeedAssembly] = useState(false)
+  const [assemblyInfoOpen, setAssemblyInfoOpen] = useState(false)
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(ASSEMBLY_STORAGE_KEY)
+      setNeedAssembly(raw === '1')
+    } catch {
+      setNeedAssembly(false)
+    }
+  }, [])
+  useEffect(() => {
+    try {
+      localStorage.setItem(ASSEMBLY_STORAGE_KEY, needAssembly ? '1' : '0')
+    } catch {
+      // ignore
+    }
+  }, [needAssembly])
+
+  // 获取选中的商品
+  const selectedItems = getSelectedItems()
+  const selectedTotal = getSelectedTotal()
+  const selectedCount = getSelectedCount()
+  
   // 处理去结算
   const handleCheckout = () => {
     if (items.length === 0) {
       alert('购物车为空，先去选购商品吧')
       router.push('/products')
+      return
+    }
+    
+    if (selectedItems.length === 0) {
+      alert('请选择要结算的商品')
       return
     }
     
@@ -42,24 +87,20 @@ export default function CartPage() {
   }
 
   // 使用CartItem的display快照展示商品信息（统一SKU抽象）
-  // 重要：不再查询products表，所有展示信息都在CartItem.display快照中
+  // 重要：不再查询任何假数据，所有展示信息都在CartItem.display快照中
   const cartItemsWithDisplay = items
     .map((cartItem) => {
-      // 检查是否是推荐整机配置
+      // 检查是否是推荐整机配置 - 完全使用 display 快照
       if (cartItem.sku_type === 'build' && isBuildCartId(cartItem.sku_id)) {
-        const buildId = cartIdToBuildId(cartItem.sku_id)
-        if (buildId) {
-          const build = getBuildById(buildId)
-          return build ? { 
-            type: 'build' as const, 
-            build, 
-            quantity: cartItem.quantity, 
-            price_each: cartItem.price_each,
-            display: cartItem.display,
-            originalCartItemId: cartItem.sku_id
-          } : null
+        return { 
+          type: 'build' as const, 
+          cartId: cartItem.sku_id as string,
+          quantity: cartItem.quantity, 
+          price_each: cartItem.price_each,
+          display: cartItem.display,
+          originalCartItemId: cartItem.sku_id,
+          selected: cartItem.selected !== undefined ? cartItem.selected : true
         }
-        return null
       }
       // 检查是否是自定义装机配置
       if (cartItem.sku_type === 'custom_build' && isCustomBuildCartId(cartItem.sku_id)) {
@@ -71,7 +112,8 @@ export default function CartPage() {
             quantity: cartItem.quantity, 
             price_each: cartItem.price_each,
             display: cartItem.display,
-            originalCartItemId: cartItem.sku_id
+            originalCartItemId: cartItem.sku_id,
+            selected: cartItem.selected !== undefined ? cartItem.selected : true
           } : null
         }
         return null
@@ -85,13 +127,14 @@ export default function CartPage() {
         price_each: cartItem.price_each,
         original_price: cartItem.original_price,
         display: cartItem.display,
-        originalCartItemId: cartItem.sku_id
+        originalCartItemId: cartItem.sku_id,
+        selected: cartItem.selected !== undefined ? cartItem.selected : true
       }
     })
     .filter((item): item is (
-      | { type: 'product'; sku_type: string; sku_id: string | number; quantity: number; price_each: number; original_price?: number; display: any; originalCartItemId: string | number }
-      | { type: 'build'; build: NonNullable<ReturnType<typeof getBuildById>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number }
-      | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number }
+      | { type: 'product'; sku_type: string; sku_id: string | number; quantity: number; price_each: number; original_price?: number; display: any; originalCartItemId: string | number; selected: boolean }
+      | { type: 'build'; cartId: string; quantity: number; price_each: number; display: any; originalCartItemId: string | number; selected: boolean }
+      | { type: 'customBuild'; customBuild: NonNullable<ReturnType<typeof getCustomBuild>>; quantity: number; price_each: number; display: any; originalCartItemId: string | number; selected: boolean }
     ) => {
       // 验证价格快照（必须 > 0 且为有效数字）
       if (!item || !item.price_each || item.price_each <= 0 || !Number.isFinite(item.price_each)) {
@@ -111,17 +154,11 @@ export default function CartPage() {
       return item !== null
     })
 
-  // 计算总价（使用price_each快照，不再依赖查询的产品数据）
-  const totalPrice = cartItemsWithDisplay.reduce((total, item) => {
-    // 所有类型都使用price_each快照
-    return total + item.price_each * item.quantity
-  }, 0)
+  // 计算选中商品的总价（使用store中的方法，确保一致性）
+  // 注意：selectedTotal 已在组件顶部从 store 获取
 
-  // 使用规范化后的数据统一计算摘要
-  // 商品数量 = 所有商品的 quantity 之和
-  const itemCount = calculateTotalQuantity(items)
-  // 商品种类 = 不同 id 的数量
-  const itemTypes = calculateItemTypes(items)
+  // 计算选中商品的种类数
+  const selectedItemTypes = selectedItems.length
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -167,10 +204,19 @@ export default function CartPage() {
                       original_price={item.original_price}
                       sku_type={item.sku_type}
                       sku_id={item.sku_id}
+                      selected={item.selected}
                     />
                   )
                 } else if (item.type === 'build') {
-                  return <BuildCartItem key={`build-${item.build.id}`} build={item.build} quantity={item.quantity} />
+                  return (
+                    <BuildCartItem 
+                      key={`build-${item.cartId}`} 
+                      cartId={item.cartId}
+                      price={item.price_each}
+                      quantity={item.quantity}
+                      display={item.display}
+                    />
+                  )
                 } else {
                   return <CustomBuildCartItem key={`customBuild-${item.customBuild.id}`} customBuild={item.customBuild} quantity={item.quantity} />
                 }
@@ -184,34 +230,64 @@ export default function CartPage() {
                 
                 <div className="space-y-3 mb-6">
                   <div className="flex justify-between text-gray-600">
-                    <span>商品数量</span>
-                    <span className="font-semibold">{itemCount} 件</span>
+                    <span>已选商品</span>
+                    <span className="font-semibold">{selectedCount} 件</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
-                    <span>商品种类</span>
-                    <span className="font-semibold">{itemTypes} 种</span>
+                    <span>已选种类</span>
+                    <span className="font-semibold">{selectedItemTypes} 种</span>
                   </div>
+
+                  {/* 组装服务选项（管理员可关闭） */}
+                  {showAssemblyOption && (
+                    <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                      <div className="flex items-start gap-2">
+                        <Checkbox
+                          id="need-assembly"
+                          checked={needAssembly}
+                          onCheckedChange={(v) => setNeedAssembly(v === true)}
+                        />
+                        <label htmlFor="need-assembly" className="flex-1 cursor-pointer text-sm">
+                          <span className="font-medium text-gray-900">我需要组装服务</span>
+                          <span className="ml-1 text-red-600 font-semibold">
+                            {formatPriceUSD(assemblyPrice)}
+                          </span>
+                        </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => setAssemblyInfoOpen(true)}
+                          aria-label="查看组装服务说明"
+                        >
+                          <Info className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="border-t border-gray-200 pt-3">
                     <div className="flex justify-between items-center">
                       <span className="text-lg font-semibold text-gray-900">总计</span>
                       <span className="text-2xl font-bold text-red-600">
-                        {formatPriceUSD(totalPrice)}
+                        {formatPriceUSD(selectedTotal + (needAssembly ? assemblyPrice : 0))}
                       </span>
                     </div>
+                    {selectedItems.length === 0 && items.length > 0 && (
+                      <p className="text-sm text-orange-600 mt-2">请勾选要结算的商品</p>
+                    )}
                   </div>
                 </div>
 
-                <button
+                <ActionButton
                   onClick={handleCheckout}
-                  disabled={items.length === 0}
-                  className={`block w-full px-6 py-3 rounded-lg font-semibold transition-colors text-center ${
-                    items.length === 0
-                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                  disabled={selectedItems.length === 0}
+                  className="w-full px-6 py-3"
+                  variant={selectedItems.length === 0 ? 'secondary' : 'primary'}
                 >
-                  去结算
-                </button>
+                  {selectedItems.length === 0 ? '请选择要结算的商品' : '去结算'}
+                </ActionButton>
 
                 <Link
                   href="/"
@@ -223,8 +299,37 @@ export default function CartPage() {
             </div>
           </div>
         )}
+
+        {/* 组装服务说明弹窗 */}
+        <Dialog open={assemblyInfoOpen} onOpenChange={setAssemblyInfoOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>组装服务说明</DialogTitle>
+              <DialogDescription asChild>
+                <div className="space-y-3 text-left">
+                  <section>
+                    <h4 className="font-semibold text-foreground mb-1">服务包含内容</h4>
+                    <ul className="list-disc list-inside text-sm space-y-1 text-muted-foreground">
+                      <li>整机配件安装（CPU、内存、硬盘、显卡、散热、电源等）</li>
+                      <li>线材整理与走线</li>
+                      <li>开机自检与系统基础设置建议</li>
+                      <li>包装加固后发货</li>
+                    </ul>
+                  </section>
+                  <section className="rounded-md bg-amber-50 border border-amber-200 p-3">
+                    <p className="text-sm text-amber-800 font-medium">
+                      选择组装服务将导致 <strong>3–7 个工作日</strong> 的发货延迟，请知悉。
+                    </p>
+                  </section>
+                </div>
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end">
+              <Button onClick={() => setAssemblyInfoOpen(false)}>知道了</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   )
 }
-

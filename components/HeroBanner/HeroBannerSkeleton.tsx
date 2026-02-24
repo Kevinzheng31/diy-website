@@ -1,35 +1,34 @@
-// HeroBanner Skeleton 组件
-// 用于首次加载时显示骨架屏
+'use client'
+
+import { Card } from '@/components/ui/card'
+
+// HeroBanner Skeleton - Dashboard 风格
 export default function HeroBannerSkeleton() {
   return (
-    <div className="relative w-full overflow-hidden h-[50vh] md:h-[70vh] min-h-[480px] max-h-[720px] bg-gradient-to-r from-gray-200 via-gray-300 to-gray-200 animate-pulse">
-      {/* 背景渐变 */}
-      <div className="absolute inset-0 bg-gradient-to-r from-gray-300/50 via-gray-400/50 to-gray-300/50" />
-      
-      {/* 内容区域骨架 */}
-      <div className="relative z-10 h-full flex items-center">
-        <div className="w-full h-full flex items-center md:justify-start justify-center">
-          {/* 移动端骨架 */}
-          <div className="md:hidden w-full max-w-[480px] mx-auto px-4 text-center space-y-4">
-            <div className="h-12 bg-white/30 rounded-lg w-3/4 mx-auto" />
-            <div className="h-6 bg-white/20 rounded-lg w-2/3 mx-auto" />
-            <div className="h-12 bg-white/30 rounded-lg w-32 mx-auto" />
+    <section className="py-6 md:py-10 bg-muted/30">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Card className="relative overflow-hidden animate-pulse">
+          <div className="relative h-[320px] md:h-[400px] bg-muted">
+            {/* 内容骨架 */}
+            <div className="relative z-10 h-full flex items-center">
+              <div className="w-full md:w-1/2 p-6 md:p-10">
+                {/* Badge 骨架 */}
+                <div className="h-6 w-20 bg-muted-foreground/20 rounded-md mb-4" />
+                
+                {/* 标题骨架 */}
+                <div className="h-10 w-3/4 bg-muted-foreground/20 rounded-md mb-4" />
+                
+                {/* 描述骨架 */}
+                <div className="h-6 w-full bg-muted-foreground/20 rounded-md mb-2" />
+                <div className="h-6 w-2/3 bg-muted-foreground/20 rounded-md mb-6" />
+                
+                {/* Button 骨架 */}
+                <div className="h-11 w-32 bg-muted-foreground/20 rounded-md" />
+              </div>
+            </div>
           </div>
-          
-          {/* 桌面端骨架 */}
-          <div 
-            className="hidden md:block max-w-[480px] text-left space-y-4"
-            style={{
-              paddingLeft: 'clamp(24px, 6vw, 96px)'
-            }}
-          >
-            <div className="h-12 bg-white/30 rounded-lg w-3/4" />
-            <div className="h-6 bg-white/20 rounded-lg w-2/3" />
-            <div className="h-12 bg-white/30 rounded-lg w-32" />
-          </div>
-        </div>
+        </Card>
       </div>
-    </div>
+    </section>
   )
 }
-

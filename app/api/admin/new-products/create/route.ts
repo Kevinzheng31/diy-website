@@ -59,13 +59,11 @@ export async function POST(request: NextRequest) {
     console.log('[AdminAPI] product_id type:', typeof body.product_id)
     console.log('[AdminAPI] product_id length:', body.product_id?.length)
 
-    // 验证商品是否存在
-    // 注意：products 表的主键是 'id'，不是 'product_id'
-    // products 表没有 is_active 字段，只查询 id
+    // 验证商品是否存在，并获取上下架状态（统一用 is_active）
     const { data: product, error: productError } = await supabase
       .from('products')
-      .select('id')
-      .eq('id', body.product_id)  // 使用 'id' 字段查询，不是 'product_id'
+      .select('id, name, is_active')
+      .eq('id', body.product_id)
       .single()
 
     // 诊断日志：查询结果
@@ -91,7 +89,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 不再校验 is_active（products 表没有该字段）
+    // P0 约束：只有已上架（is_active !== false）的商品才能启用新品上市
+    const isActive = body.is_active !== undefined ? body.is_active : true
+    if (isActive && (product as { is_active?: boolean }).is_active === false) {
+      return NextResponse.json(
+        { data: null, error: '该商品已下架，无法加入新品上市。请先将商品设为「上架」后再添加。' },
+        { status: 400 }
+      )
+    }
 
     // 检查商品是否已经存在于新品列表中（UNIQUE约束会处理，但提前检查可以返回更友好的错误）
     const { data: existingNewProduct } = await supabase

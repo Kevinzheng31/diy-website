@@ -1,8 +1,14 @@
 'use client'
 
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Part, PartType } from '@/data/parts'
 import { getPartTypeName } from '@/types/buildConfig'
 import { formatPriceUSD } from '@/utils/price'
+import { Check, Package } from 'lucide-react'
 
 interface PartSelectorDrawerProps {
   open: boolean
@@ -11,6 +17,61 @@ interface PartSelectorDrawerProps {
   selectedPartId: string | null
   availableParts: Part[]
   onSelect: (part: Part) => void
+  /** 替换模式：仅用于更换配件，选择后由父组件弹确认并替换，不允许 addToCart */
+  replaceOnly?: boolean
+}
+
+// 获取配件的关键规格显示
+function getKeySpecs(part: Part): string[] {
+  const specs: string[] = []
+  
+  switch (part.type) {
+    case 'cpu':
+      if (part.specs.socket) specs.push(`插槽: ${part.specs.socket}`)
+      if (part.specs.tdp) specs.push(`TDP: ${part.specs.tdp}W`)
+      break
+    case 'gpu':
+      if (part.specs.powerDraw || part.specs.wattage) specs.push(`功耗: ${part.specs.powerDraw || part.specs.wattage}W`)
+      if (part.specs.lengthMM || part.specs.length) specs.push(`长度: ${part.specs.lengthMM || part.specs.length}mm`)
+      break
+    case 'motherboard':
+      if (part.specs.mbFormFactor || typeof part.specs.formFactor === 'string') {
+        specs.push(`尺寸: ${part.specs.mbFormFactor || part.specs.formFactor}`)
+      }
+      if (part.specs.mbMemoryType || part.specs.memoryType) specs.push(`内存: ${part.specs.mbMemoryType || part.specs.memoryType}`)
+      if (part.specs.socket || part.specs.mbSocket) specs.push(`插槽: ${part.specs.mbSocket || part.specs.socket}`)
+      break
+    case 'memory':
+      if (part.specs.capacity) specs.push(`容量: ${part.specs.capacity}GB`)
+      if (part.specs.speed) specs.push(`频率: ${part.specs.speed}MHz`)
+      if (part.specs.memMemoryType || part.specs.type) specs.push(`类型: ${part.specs.memMemoryType || part.specs.type}`)
+      break
+    case 'storage':
+      if (part.specs.capacityGB) {
+        const capacity = part.specs.capacityGB >= 1000 
+          ? `${(part.specs.capacityGB / 1000).toFixed(1)}TB` 
+          : `${part.specs.capacityGB}GB`
+        specs.push(`容量: ${capacity}`)
+      }
+      if (part.specs.interface) specs.push(`接口: ${part.specs.interface}`)
+      break
+    case 'psu':
+      if (part.specs.psuWattage || part.specs.wattage) specs.push(`功率: ${part.specs.psuWattage || part.specs.wattage}W`)
+      if (part.specs.certification || part.specs.efficiency) specs.push(`效率: ${part.specs.certification || part.specs.efficiency}`)
+      break
+    case 'case':
+      if (part.specs.caseFormFactor && Array.isArray(part.specs.caseFormFactor)) {
+        specs.push(`支持: ${part.specs.caseFormFactor.join(', ')}`)
+      } else if (Array.isArray(part.specs.formFactor)) {
+        specs.push(`支持: ${part.specs.formFactor.join(', ')}`)
+      }
+      if (part.specs.maxGPULength || part.specs.maxGpuLength) {
+        specs.push(`显卡长度: ${part.specs.maxGPULength || part.specs.maxGpuLength}mm`)
+      }
+      break
+  }
+  
+  return specs
 }
 
 export default function PartSelectorDrawer({
@@ -19,7 +80,8 @@ export default function PartSelectorDrawer({
   partType,
   selectedPartId,
   availableParts,
-  onSelect
+  onSelect,
+  replaceOnly = false
 }: PartSelectorDrawerProps) {
   const typeName = getPartTypeName(partType)
 
@@ -28,208 +90,111 @@ export default function PartSelectorDrawer({
     onClose()
   }
 
-  // 获取配件的关键规格显示
-  const getKeySpecs = (part: Part): string[] => {
-    const specs: string[] = []
-    
-    switch (part.type) {
-      case 'cpu':
-        if (part.specs.socket) specs.push(`插槽: ${part.specs.socket}`)
-        if (part.specs.tdp) specs.push(`TDP: ${part.specs.tdp}W`)
-        break
-      case 'gpu':
-        if (part.specs.wattage) specs.push(`功耗: ${part.specs.wattage}W`)
-        if (part.specs.length) specs.push(`长度: ${part.specs.length}mm`)
-        break
-      case 'motherboard':
-        if (part.specs.formFactor) specs.push(`尺寸: ${part.specs.formFactor}`)
-        if (part.specs.memoryType) specs.push(`内存: ${part.specs.memoryType}`)
-        if (part.specs.socket) specs.push(`插槽: ${part.specs.socket}`)
-        break
-      case 'memory':
-        if (part.specs.capacity) specs.push(`容量: ${part.specs.capacity}GB`)
-        if (part.specs.speed) specs.push(`频率: ${part.specs.speed}MHz`)
-        if (part.specs.type) specs.push(`类型: ${part.specs.type}`)
-        break
-      case 'storage':
-        if (part.specs.capacityGB) {
-          const capacity = part.specs.capacityGB >= 1000 
-            ? `${(part.specs.capacityGB / 1000).toFixed(1)}TB` 
-            : `${part.specs.capacityGB}GB`
-          specs.push(`容量: ${capacity}`)
-        }
-        if (part.specs.interface) specs.push(`接口: ${part.specs.interface}`)
-        break
-      case 'psu':
-        if (part.specs.wattage) specs.push(`功率: ${part.specs.wattage}W`)
-        if (part.specs.efficiency) specs.push(`效率: ${part.specs.efficiency}`)
-        break
-      case 'case':
-        if (part.specs.formFactor && Array.isArray(part.specs.formFactor)) {
-          specs.push(`支持: ${part.specs.formFactor.join(', ')}`)
-        }
-        if (part.specs.maxGpuLength) specs.push(`显卡长度: ${part.specs.maxGpuLength}mm`)
-        break
-    }
-    
-    return specs
-  }
-
-  if (!open) return null
-
   return (
-    <>
-      {/* 遮罩层 */}
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
-        onClick={onClose}
-      />
+    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <SheetContent className="w-full sm:max-w-lg p-0 flex flex-col">
+        <SheetHeader className="px-6 py-4 border-b">
+          <SheetTitle className="text-xl">
+            {replaceOnly ? `更换${typeName}` : `选择${typeName}`}
+          </SheetTitle>
+          <SheetDescription>
+            {replaceOnly
+              ? '选择新配件后将替换当前方案中的该项，不会加入购物车'
+              : `共 ${availableParts.length} 个可选配件`}
+          </SheetDescription>
+        </SheetHeader>
 
-      {/* Drawer */}
-      <div className="fixed right-0 top-0 bottom-0 w-full sm:w-96 lg:w-[500px] bg-white shadow-xl z-50 overflow-y-auto">
-        {/* 头部 */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm z-10">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900">选择{typeName}</h2>
-            <p className="text-sm text-gray-600 mt-1">共 {availableParts.length} 个选项</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* 内容区域 */}
-        <div className="p-6">
-          {availableParts.length === 0 ? (
-            <div className="text-center py-12">
-              <svg
-                className="w-16 h-16 mx-auto text-gray-400 mb-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
-                />
-              </svg>
-              <p className="text-gray-600">暂无可用配件</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {availableParts.map((part) => {
+        <ScrollArea className="flex-1">
+          <div className="p-4 space-y-3">
+            {availableParts.length === 0 ? (
+              <div className="text-center py-12">
+                <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">暂无可用配件</p>
+              </div>
+            ) : (
+              availableParts.map((part) => {
                 const isSelected = selectedPartId === part.id
                 const keySpecs = getKeySpecs(part)
 
                 return (
-                  <div
+                  <Card
                     key={part.id}
-                    className={`bg-white border-2 rounded-lg overflow-hidden transition-all ${
+                    className={`overflow-hidden transition-all cursor-pointer hover:shadow-md ${
                       isSelected
-                        ? 'border-blue-500 shadow-md'
-                        : 'border-gray-200 hover:border-gray-300 hover:shadow-md'
+                        ? 'ring-2 ring-primary border-primary'
+                        : 'hover:border-primary/50'
                     }`}
+                    onClick={() => handleSelect(part)}
                   >
-                    {/* 配件图片 */}
-                    <div className="relative h-48 bg-gray-100">
-                      {part.image ? (
-                        <div
-                          className="w-full h-full bg-cover bg-center"
-                          style={{ backgroundImage: `url(${part.image})` }}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <div className="text-center">
-                            <svg
-                              className="w-16 h-16 mx-auto text-gray-400"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
+                    <CardContent className="p-0">
+                      <div className="flex">
+                        {/* 配件图片 */}
+                        <div className="relative w-32 h-32 bg-muted flex-shrink-0">
+                          {part.image ? (
+                            <div
+                              className="w-full h-full bg-cover bg-center"
+                              style={{ backgroundImage: `url(${part.image})` }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Package className="h-10 w-10 text-muted-foreground" />
+                            </div>
+                          )}
+                          {isSelected && (
+                            <div className="absolute top-2 left-2 bg-primary text-primary-foreground p-1 rounded-full">
+                              <Check className="h-3 w-3" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 配件信息 */}
+                        <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
+                          <div>
+                            <div className="flex items-start justify-between gap-2 mb-1">
+                              <h3 className="font-semibold text-sm leading-tight line-clamp-2">
+                                {part.name}
+                              </h3>
+                            </div>
+                            <p className="text-xs text-muted-foreground mb-2">{part.brand}</p>
+
+                            {/* 关键规格 */}
+                            {keySpecs.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {keySpecs.slice(0, 3).map((spec, index) => (
+                                  <Badge key={index} variant="outline" className="text-xs font-normal">
+                                    {spec}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 价格和按钮 */}
+                          <div className="flex items-center justify-between mt-2 pt-2 border-t">
+                            <span className="text-lg font-bold text-primary">
+                              {formatPriceUSD(part.price)}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant={isSelected ? "secondary" : "default"}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleSelect(part)
+                              }}
                             >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                              />
-                            </svg>
-                            <p className="text-xs text-gray-500 mt-2">暂无图片</p>
+                              {isSelected ? '已选择' : replaceOnly ? '更换为此' : '选择使用'}
+                            </Button>
                           </div>
                         </div>
-                      )}
-                      {isSelected && (
-                        <div className="absolute top-2 right-2 bg-blue-500 text-white px-2 py-1 rounded text-xs font-semibold">
-                          已选择
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 配件信息 */}
-                    <div className="p-4">
-                      {/* 名称和品牌 */}
-                      <div className="mb-3">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-1">{part.name}</h3>
-                        <p className="text-sm text-gray-600">{part.brand}</p>
                       </div>
-
-                      {/* 关键规格 */}
-                      {keySpecs.length > 0 && (
-                        <div className="mb-3 space-y-1">
-                          {keySpecs.map((spec, index) => (
-                            <div key={index} className="flex items-center text-sm text-gray-600">
-                              <svg
-                                className="w-4 h-4 mr-2 text-gray-400"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M5 13l4 4L19 7"
-                                />
-                              </svg>
-                              {spec}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* 价格和按钮 */}
-                      <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-                        <div>
-                          <span className="text-2xl font-bold text-red-600">
-                            {formatPriceUSD(part.price)}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => handleSelect(part)}
-                          className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
-                            isSelected
-                              ? 'bg-blue-600 text-white hover:bg-blue-700'
-                              : 'bg-blue-600 text-white hover:bg-blue-700'
-                          }`}
-                        >
-                          {isSelected ? '已选择' : '选择使用'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
                 )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+              })
+            )}
+          </div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
   )
 }
-

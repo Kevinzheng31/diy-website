@@ -2,6 +2,9 @@
 
 import { Part, PartType } from '@/data/parts'
 
+/** 装机页模式：edit=编辑/选配，replace=替换模式（仅更换、禁止加购），checkout=已选择方案去购物车 */
+export type BuildMode = 'edit' | 'replace' | 'checkout'
+
 // 装机配置接口
 export interface BuildConfig {
   cpu: Part | null

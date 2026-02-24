@@ -3,6 +3,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
+// MVP 稳定性修复：禁用缓存，确保数据一致性
+export const revalidate = 0
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   try {
     const supabase = createClient(
@@ -11,13 +15,12 @@ export async function GET(request: NextRequest) {
       { auth: { persistSession: false } }
     )
 
-    // 查询装机推荐，只返回启用的，按 order_index 排序，限制最多 4 条
+    // 查询装机推荐，只返回启用的，按 order_index 排序
     const { data, error } = await supabase
       .from('home_recommend_builds')
-      .select('id, title, description, cover_image, order_index')
+      .select('id, title, subtitle, description, cover_image, price, order_index, spec')
       .eq('is_active', true)
       .order('order_index', { ascending: true })
-      .limit(4)
 
     if (error) {
       console.error('[RecommendBuilds] query error:', error)

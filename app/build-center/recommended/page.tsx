@@ -1,113 +1,199 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { getAllBuilds } from '@/data/recommendedBuilds'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
 import { formatPriceUSD } from '@/utils/price'
+import { Cpu, MonitorSpeaker, HardDrive, Zap, ArrowRight, Loader2 } from 'lucide-react'
 
-export default function RecommendedBuildsPage() {
-  const builds = getAllBuilds()
-
-  return (
-    <>
-      {/* 配置列表 */}
-      {builds.length === 0 ? (
-        <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
-          <p className="text-gray-600 text-lg">暂无配置方案</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {builds.map((build) => (
-            <div
-              key={build.id}
-              className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 border border-gray-200 overflow-hidden"
-            >
-              {/* 头部 */}
-              <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-4 text-white">
-                <h3 className="text-xl font-bold mb-1">{build.name}</h3>
-                <p className="text-sm opacity-90">{build.priceRange}</p>
-              </div>
-
-              {/* 图片区域 */}
-              <div className="relative h-48 bg-gray-100 overflow-hidden">
-                <div
-                  className="w-full h-full bg-cover bg-center"
-                  style={{ backgroundImage: `url(${build.image})` }}
-                />
-              </div>
-
-              {/* 内容区域 */}
-              <div className="p-6">
-                {/* 总价 */}
-                <div className="mb-4">
-                  <div className="text-3xl font-bold text-red-600 mb-1">
-                    {formatPriceUSD(build.totalPrice)}
-                  </div>
-                  <p className="text-sm text-gray-600">预估总价</p>
-                </div>
-
-                {/* 适用场景 */}
-                <div className="mb-4">
-                  <div className="flex items-center mb-2">
-                    <svg
-                      className="w-5 h-5 text-blue-600 mr-2"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span className="font-semibold text-gray-900">适用场景</span>
-                  </div>
-                  <p className="text-gray-700 text-sm ml-7">{build.scenario}</p>
-                </div>
-
-                {/* 主要配件预览 */}
-                <div className="mb-4">
-                  <h4 className="font-semibold text-gray-900 mb-2">主要配件</h4>
-                  <div className="space-y-1 text-sm">
-                    <div className="flex items-start">
-                      <span className="text-gray-500 w-16 flex-shrink-0">CPU：</span>
-                      <span className="text-gray-900">{build.components.cpu}</span>
-                    </div>
-                    <div className="flex items-start">
-                      <span className="text-gray-500 w-16 flex-shrink-0">显卡：</span>
-                      <span className="text-gray-900">{build.components.gpu}</span>
-                    </div>
-                    <div className="flex items-start">
-                      <span className="text-gray-500 w-16 flex-shrink-0">内存：</span>
-                      <span className="text-gray-900">{build.components.memory}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 描述 */}
-                <p className="text-sm text-gray-600 mb-4 line-clamp-2">{build.description}</p>
-
-                {/* 按钮 */}
-                <Link
-                  href={`/builds/${build.id}`}
-                  className="block w-full text-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
-                >
-                  查看详细配置
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 底部提示 */}
-      <div className="mt-8 text-center">
-        <p className="text-gray-600 text-sm">
-          配置价格仅供参考，实际价格可能因市场波动而变化
-        </p>
-      </div>
-    </>
-  )
+// 装机方案数据类型
+interface PcBuild {
+  id: string
+  title: string
+  subtitle: string | null
+  description: string | null
+  cover_image: string | null
+  price: number
+  order_index: number
+  spec: Record<string, string> | null
 }
 
+// 配置清单字段映射
+const SPEC_LABELS: Record<string, { label: string; icon: React.ReactNode }> = {
+  cpu: { label: 'CPU', icon: <Cpu className="h-4 w-4" /> },
+  gpu: { label: '显卡', icon: <MonitorSpeaker className="h-4 w-4" /> },
+  memory: { label: '内存', icon: <HardDrive className="h-4 w-4" /> },
+  storage: { label: '存储', icon: <HardDrive className="h-4 w-4" /> },
+}
+
+export default function RecommendedBuildsPage() {
+  const [builds, setBuilds] = useState<PcBuild[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // 从数据库加载装机方案
+  useEffect(() => {
+    async function loadBuilds() {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const response = await fetch('/api/home/recommend-builds', {
+          cache: 'no-store',
+        })
+        const result = await response.json()
+
+        if (response.ok && result.data) {
+          setBuilds(result.data)
+        } else {
+          setError(result.error || '加载失败')
+        }
+      } catch (err) {
+        console.error('加载装机方案失败:', err)
+        setError('加载失败，请稍后重试')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadBuilds()
+  }, [])
+
+  // 加载中
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="text-muted-foreground">加载中...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // 加载失败
+  if (error) {
+    return (
+      <Card className="max-w-md mx-auto mt-8">
+        <CardHeader>
+          <CardTitle className="text-destructive">加载失败</CardTitle>
+          <CardDescription>{error}</CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            重新加载
+          </Button>
+        </CardFooter>
+      </Card>
+    )
+  }
+
+  // 无数据
+  if (builds.length === 0) {
+    return (
+      <Card className="max-w-md mx-auto mt-8">
+        <CardHeader className="text-center">
+          <CardTitle>暂无配置方案</CardTitle>
+          <CardDescription>管理员还未添加装机方案，请稍后再来</CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* 方案列表 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {builds.map((build) => {
+          const spec = build.spec || {}
+          const mainSpecs = ['cpu', 'gpu', 'memory', 'storage']
+            .filter(key => spec[key])
+            .slice(0, 4)
+
+          return (
+            <Card key={build.id} className="flex flex-col overflow-hidden hover:shadow-lg transition-shadow">
+              {/* 封面图片 */}
+              {build.cover_image && (
+                <div className="relative h-48 bg-muted">
+                  <img
+                    src={build.cover_image}
+                    alt={build.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div className="space-y-1">
+                    <CardTitle className="text-lg">{build.title}</CardTitle>
+                    {build.subtitle && (
+                      <CardDescription>{build.subtitle}</CardDescription>
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-4">
+                {/* 价格 */}
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-primary">
+                    {formatPriceUSD(build.price)}
+                  </span>
+                </div>
+
+                {/* 主要配置 */}
+                {mainSpecs.length > 0 && (
+                  <>
+                    <Separator />
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-muted-foreground">主要配置</p>
+                      <div className="grid grid-cols-1 gap-2">
+                        {mainSpecs.map(key => {
+                          const specInfo = SPEC_LABELS[key] || { label: key, icon: null }
+                          return (
+                            <div key={key} className="flex items-center gap-2 text-sm">
+                              <span className="text-muted-foreground">{specInfo.icon}</span>
+                              <span className="text-muted-foreground min-w-[40px]">{specInfo.label}</span>
+                              <span className="font-medium truncate">{spec[key]}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* 描述 */}
+                {build.description && (
+                  <p className="text-sm text-muted-foreground line-clamp-2">
+                    {build.description}
+                  </p>
+                )}
+              </CardContent>
+
+              <CardFooter className="pt-4">
+                <Button asChild className="w-full">
+                  <Link href={`/builds/${build.id}`}>
+                    查看详情
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </Link>
+                </Button>
+              </CardFooter>
+            </Card>
+          )
+        })}
+      </div>
+
+      {/* 底部提示 */}
+      <div className="text-center pt-4">
+        <p className="text-sm text-muted-foreground">
+          所有价格以数据库为准，如有疑问请联系客服
+        </p>
+      </div>
+    </div>
+  )
+}

@@ -4,6 +4,7 @@ import { useCart } from '@/store/cartStore'
 import { removeCustomBuild } from '@/utils/customBuildStorage'
 import { formatPriceUSD } from '@/utils/price'
 import type { CustomBuildData } from '@/utils/customBuildStorage'
+import { ActionButton } from '@/components/ui/action-button'
 
 interface CustomBuildCartItemProps {
   customBuild: CustomBuildData
@@ -98,21 +99,23 @@ export default function CustomBuildCartItem({ customBuild, quantity }: CustomBui
           <div className="flex items-center gap-4">
             {/* 数量选择器 */}
             <div className="flex items-center border border-gray-300 rounded-lg">
-              <button
+              <ActionButton
                 onClick={handleDecrease}
-                className="px-3 py-1 text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                variant="secondary"
+                className="px-3 py-1 min-w-0 h-auto"
               >
                 −
-              </button>
+              </ActionButton>
               <span className="px-4 py-1 text-gray-900 font-semibold min-w-[3rem] text-center">
                 {quantity}
               </span>
-              <button
+              <ActionButton
                 onClick={handleIncrease}
-                className="px-3 py-1 text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                variant="secondary"
+                className="px-3 py-1 min-w-0 h-auto"
               >
                 +
-              </button>
+              </ActionButton>
             </div>
 
             {/* 小计 */}

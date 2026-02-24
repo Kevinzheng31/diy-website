@@ -2,13 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+
+import { formatPriceUSD } from '@/utils/price'
 
 // 推荐装机数据类型（从 API 返回）
 interface RecommendBuild {
   id: string
   title: string
+  subtitle: string | null
   description: string | null
   cover_image: string | null
+  price: number
   order_index: number
 }
 
@@ -21,7 +27,6 @@ export default function PCBuildRecommendations() {
     async function loadBuilds() {
       try {
         setLoading(true)
-        // 使用 no-store 避免缓存，确保获取最新数据
         const response = await fetch('/api/home/recommend-builds', { cache: 'no-store' })
         const result = await response.json()
 
@@ -43,95 +48,123 @@ export default function PCBuildRecommendations() {
   }, [])
 
   return (
-    <section className="py-12 bg-white">
-      <div className="container mx-auto px-4">
-        {/* 标题 */}
-        <div className="text-center mb-10">
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">装机配置推荐</h2>
-          <p className="text-gray-600">专业团队为您推荐不同价位的装机方案</p>
-        </div>
-
-        {/* 配置卡片网格 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {loading ? (
-            <div className="col-span-4 text-center py-8 text-gray-500">加载中...</div>
-          ) : builds.length === 0 ? (
-            <div className="col-span-4 text-center py-8 text-gray-500">暂无装机配置推荐</div>
-          ) : (
-            builds.map((build) => (
-              <Link
-                key={build.id}
-                href={`/recommend-builds/${build.id}`}
-                className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 border border-gray-200 overflow-hidden block"
-              >
-                {/* 封面图片 */}
-                <div className="relative h-48 bg-gray-100 overflow-hidden group">
-                  {build.cover_image ? (
-                    <img
-                      src={build.cover_image}
-                      alt={build.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                      onError={(e) => {
-                        // 图片加载失败时显示占位图
-                        const target = e.target as HTMLImageElement
-                        target.style.display = 'none'
-                        const placeholder = target.parentElement?.querySelector('.placeholder')
-                        if (placeholder) {
-                          (placeholder as HTMLElement).style.display = 'flex'
-                        }
-                      }}
-                    />
-                  ) : null}
-                  {/* 占位图（当没有图片或图片加载失败时显示） */}
-                  <div 
-                    className={`absolute inset-0 bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center ${build.cover_image ? 'hidden' : ''} placeholder`}
+    <section className="py-12 bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Card>
+          <CardHeader className="text-center pb-4">
+            <CardTitle className="text-2xl">装机配置推荐</CardTitle>
+            <CardDescription>专业团队为您推荐不同价位的装机方案</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* 配置卡片网格 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {loading ? (
+                <>
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="rounded-xl border bg-card overflow-hidden animate-pulse">
+                      <div className="aspect-[4/3] bg-muted" />
+                      <div className="p-5">
+                        <div className="h-5 bg-muted rounded w-3/4 mb-3" />
+                        <div className="h-4 bg-muted rounded w-full mb-2" />
+                        <div className="h-4 bg-muted rounded w-2/3 mb-4" />
+                        <div className="h-10 bg-muted rounded" />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : builds.length === 0 ? (
+                <div className="col-span-full">
+                  <Card className="bg-muted/50">
+                    <CardContent className="py-8 text-center">
+                      <p className="text-muted-foreground">暂无装机配置推荐</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : (
+                builds.map((build) => (
+                  <Link
+                    key={build.id}
+                    href={`/builds/${build.id}`}
+                    className="group block"
                   >
-                    <svg className="w-16 h-16 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="64" height="64">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  </div>
-                </div>
+                    <Card className="h-full overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
+                      {/* 封面图片 */}
+                      <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                        {build.cover_image ? (
+                          <img
+                            src={build.cover_image}
+                            alt={build.title}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement
+                              target.style.display = 'none'
+                              const placeholder = target.parentElement?.querySelector('.placeholder')
+                              if (placeholder) {
+                                (placeholder as HTMLElement).style.display = 'flex'
+                              }
+                            }}
+                          />
+                        ) : null}
+                        {/* 占位图 */}
+                        <div 
+                          className={`absolute inset-0 bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center ${build.cover_image ? 'hidden' : ''} placeholder`}
+                        >
+                          <svg className="w-16 h-16 text-primary-foreground opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        </div>
+                      </div>
 
-                {/* 内容区域 */}
-                <div className="p-6">
-                  {/* 标题 */}
-                  <h3 className="text-xl font-bold text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-                    {build.title}
-                  </h3>
+                      {/* 内容区域 */}
+                      <CardContent className="p-5">
+                        {/* 标题 */}
+                        <h3 className="font-semibold text-foreground line-clamp-1 mb-1 group-hover:text-primary transition-colors">
+                          {build.title}
+                        </h3>
 
-                  {/* 描述 */}
-                  {build.description && (
-                    <p className="text-sm text-gray-600 mb-4 line-clamp-3">
-                      {build.description}
-                    </p>
-                  )}
+                        {/* 使用场景 */}
+                        {build.subtitle && (
+                          <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
+                            {build.subtitle}
+                          </p>
+                        )}
 
-                  {/* 查看按钮 */}
-                  <div className="text-center">
-                    <span className="inline-block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold text-sm">
-                      查看详情
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
+                        {/* 价格 */}
+                        <p className="text-lg font-bold text-primary mb-3">
+                          {formatPriceUSD(build.price)}
+                        </p>
 
-        {/* 底部提示 */}
-        <div className="mt-8 text-center">
-          <p className="text-gray-600 text-sm">
-            配置价格仅供参考，实际价格可能因市场波动而变化
-          </p>
-          <Link
-            href="/build-center/recommended"
-            className="inline-block mt-4 text-blue-600 hover:text-blue-700 font-semibold"
-          >
-            查看更多配置方案 →
-          </Link>
-        </div>
+                        {/* 查看按钮 */}
+                        <Button className="w-full" size="sm">
+                          查看详情
+                          <svg className="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))
+              )}
+            </div>
+
+            {/* 底部提示 */}
+            <div className="mt-8 text-center space-y-3">
+              <p className="text-sm text-muted-foreground">
+                配置价格仅供参考，实际价格可能因市场波动而变化
+              </p>
+              <Button variant="outline" asChild>
+                <Link href="/build-center/recommended">
+                  查看更多配置方案
+                  <svg className="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </section>
   )
 }
-

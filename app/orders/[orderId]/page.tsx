@@ -7,6 +7,11 @@ import { useAuth } from '@/store/authStore'
 import { formatPriceUSD } from '@/utils/price'
 import { supabase } from '@/lib/supabaseClient'
 import { getStatusText, getStatusColor, type OrderStatus } from '@/utils/orderStatus'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import { Loader2, ArrowLeft, MapPin, Phone, User, Package, Tag } from 'lucide-react'
 
 // API 返回的订单数据类型（数据库字段，snake_case，统一SKU抽象）
 interface DisplaySnapshotFromAPI {
@@ -324,50 +329,55 @@ export default function OrderDetailPage() {
     }
   }
 
+  // 状态配置：与订单列表页保持一致
+  const statusConfig: Record<string, { text: string; className: string }> = {
+    'pending': { text: '待处理', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+    'paid': { text: '已支付', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+    'processing': { text: '处理中', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+    'shipped': { text: '已发货', className: 'bg-sky-100 text-sky-700 border-sky-200' },
+    'completed': { text: '已完成', className: 'bg-green-100 text-green-700 border-green-200' },
+    'cancelled': { text: '已取消', className: 'bg-gray-100 text-gray-500 border-gray-200' },
+  }
+
   // 加载中状态
   if (!isAuthHydrated || isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">加载中...</p>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">加载中...</p>
+        </div>
       </div>
     )
   }
 
   // 未登录状态（会在 useEffect 中跳转）
   if (!currentUser) {
-    return null
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">正在跳转到登录页面...</p>
+        </div>
+      </div>
+    )
   }
 
   // 错误状态或订单不存在
   if (error || !order) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="container mx-auto px-4 py-8">
-          <div className="max-w-2xl mx-auto">
-            <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
-              <svg
-                className="w-24 h-24 mx-auto mb-4 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">订单不存在</h1>
-              <p className="text-gray-600 mb-6">{error || '抱歉，找不到该订单信息'}</p>
-              <Link
-                href="/orders"
-                className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                返回订单列表
-              </Link>
-            </div>
-          </div>
+      <div className="min-h-screen bg-background">
+        <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="py-16 text-center">
+              <Package className="h-16 w-16 mx-auto mb-4 text-muted-foreground/50" />
+              <h1 className="text-xl font-bold text-foreground mb-2">订单不存在</h1>
+              <p className="text-muted-foreground mb-6">{error || '抱歉，找不到该订单信息'}</p>
+              <Button asChild>
+                <Link href="/orders">返回订单列表</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     )
@@ -385,278 +395,300 @@ export default function OrderDetailPage() {
   const shippingFee = 0
   const grandTotal = order.total
 
-  const statusInfo = getStatusInfo(order.status)
+  // 获取状态配置
+  const status = statusConfig[order.status] || { text: order.status, className: '' }
+
+  // 从 specs JSONB 中提取规格信息
+  const getSpecText = (specs: Record<string, any> | null | undefined): string | null => {
+    if (!specs || typeof specs !== 'object') return null
+    
+    const specFields = ['model', 'spec', 'title', '型号', '规格', '核心数', '容量', '频率', 'parts']
+    for (const field of specFields) {
+      if (specs[field]) {
+        return typeof specs[field] === 'string' ? specs[field] : String(specs[field])
+      }
+    }
+    
+    const firstSpec = Object.entries(specs).find(([_, value]) => value != null)
+    return firstSpec ? `${firstSpec[0]}: ${firstSpec[1]}` : null
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto">
-          {/* 页面标题 */}
-          <div className="mb-6">
-            <Link
-              href="/orders"
-              className="text-blue-600 hover:text-blue-700 mb-4 inline-block"
-            >
-              ← 返回订单列表
-            </Link>
-            <h1 className="text-3xl font-bold text-gray-900">订单详情</h1>
-          </div>
-
-          {/* 1️⃣ 订单头部信息 */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-600 mb-1">订单编号</p>
-                <p className="text-lg font-semibold text-gray-900 font-mono">{order.id}</p>
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+        
+        {/* 1️⃣ 页面头部：订单状态 + 金额（视觉锚点） */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold tracking-tight mb-4">订单详情</h1>
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <Badge 
+                  variant="secondary"
+                  className={`text-sm px-4 py-1.5 font-semibold w-fit ${status.className}`}
+                >
+                  {status.text}
+                </Badge>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground mb-1">订单总额</p>
+                  <p className="text-3xl font-bold text-primary">
+                    {formatPriceUSD(grandTotal)}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">下单时间</p>
-                <p className="text-lg font-semibold text-gray-900">{formatDate(order.createdAt)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">订单状态</p>
-                <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${statusInfo.color}`}>
-                  {statusInfo.text}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">订单金额</p>
-                <p className="text-2xl font-bold text-red-600">{formatPriceUSD(grandTotal)}</p>
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
+        </div>
 
-          {/* 2️⃣ 收货信息 */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">收货信息</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-600 mb-1">收货人姓名</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingName}</p>
+        <div className="space-y-6">
+          
+          {/* 2️⃣ 订单基础信息：弱化显示 */}
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="p-5">
+              <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">订单编号：</span>
+                  <code className="font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded text-xs">
+                    {order.id.slice(0, 8)}...{order.id.slice(-4)}
+                  </code>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">下单时间：</span>
+                  <span className="text-foreground">{formatDate(order.createdAt)}</span>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">联系电话</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingPhone}</p>
+            </CardContent>
+          </Card>
+
+          {/* 3️⃣ 收货信息 */}
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="p-5">
+              <h2 className="text-base font-semibold text-foreground mb-4 flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-muted-foreground" />
+                收货信息
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <User className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">收货人</p>
+                    <p className="text-sm font-medium text-foreground">{order.shippingName}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Phone className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">联系电话</p>
+                    <p className="text-sm font-medium text-foreground">{order.shippingPhone}</p>
+                  </div>
+                </div>
+                <div className="sm:col-span-2 flex items-start gap-3">
+                  <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">收货地址</p>
+                    <p className="text-sm font-medium text-foreground">{order.shippingAddress}</p>
+                  </div>
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <p className="text-sm text-gray-600 mb-1">收货地址</p>
-                <p className="text-base font-medium text-gray-900">{order.shippingAddress}</p>
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          {/* 3️⃣ 商品列表 */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">商品列表</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">商品信息</th>
-                    <th className="text-right py-3 px-4 text-sm font-semibold text-gray-700">单价</th>
-                    <th className="text-center py-3 px-4 text-sm font-semibold text-gray-700">数量</th>
-                    <th className="text-right py-3 px-4 text-sm font-semibold text-gray-700">小计</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {order.items.map((item) => {
-                    // 完全使用display快照展示商品信息（统一SKU抽象）
-                    const display = item.display
+          {/* 4️⃣ 商品明细列表（核心区域） */}
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="p-5">
+              <h2 className="text-base font-semibold text-foreground mb-4 flex items-center gap-2">
+                <Package className="h-4 w-4 text-muted-foreground" />
+                商品明细
+              </h2>
+              <div className="space-y-4">
+                {order.items.map((item) => {
+                  const display = item.display
+                  const specText = display?.specs ? getSpecText(display.specs) : null
 
-                    // 从 specs JSONB 中提取规格信息（model/spec/title）
-                    // 优先查找常见字段：model, spec, title, 核心数, 容量, 规格等
-                    const getSpecText = (specs: Record<string, any> | null | undefined): string | null => {
-                      if (!specs || typeof specs !== 'object') return null
-                      
-                      // 按优先级查找规格字段
-                      const specFields = ['model', 'spec', 'title', '型号', '规格', '核心数', '容量', '频率', 'parts']
-                      for (const field of specFields) {
-                        if (specs[field]) {
-                          return typeof specs[field] === 'string' ? specs[field] : String(specs[field])
-                        }
-                      }
-                      
-                      // 如果没有找到，返回第一个非空字段值
-                      const firstSpec = Object.entries(specs).find(([_, value]) => value != null)
-                      return firstSpec ? `${firstSpec[0]}: ${firstSpec[1]}` : null
-                    }
-
-                    const specText = display?.specs ? getSpecText(display.specs) : null
-
-                    return (
-                      <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                        <td className="py-4 px-4">
-                          <div className="flex items-center gap-4">
-                            {/* 商品图片（使用display.imageUrl） */}
-                            {display?.imageUrl && (
-                              <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                                <img
-                                  src={display.imageUrl}
-                                  alt={display.name || '商品图片'}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    // 图片加载失败时隐藏图片
-                                    const target = e.target as HTMLImageElement
-                                    target.style.display = 'none'
-                                  }}
-                                />
-                              </div>
-                            )}
-                            {!display?.imageUrl && (
-                              <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
-                                <span className="text-xs text-gray-400">无图</span>
-                              </div>
-                            )}
-
-                            {/* 商品信息（完全使用display快照） */}
-                            <div className="flex-1 min-w-0">
-                              {display?.name && (
-                                <>
-                                  {display.sourceLabel && (
-                                    <p className="text-xs text-orange-600 mb-0.5 font-semibold">{display.sourceLabel}</p>
-                                  )}
-                                  <h3 className="text-base font-semibold text-gray-900 mb-1">
-                                    {display.name}
-                                  </h3>
-                                  {specText && (
-                                    <p className="text-sm text-gray-600 mb-1">
-                                      {specText}
-                                    </p>
-                                  )}
-                                </>
-                              )}
-                              {!display?.name && (
-                                <>
-                                  <h3 className="text-base font-semibold text-gray-900 mb-1">
-                                    商品 ID: {item.productId}
-                                  </h3>
-                                  <p className="text-sm text-gray-600">商品信息不可用（历史快照缺失）</p>
-                                </>
-                              )}
-                            </div>
+                  return (
+                    <div 
+                      key={item.id} 
+                      className="flex gap-4 p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                    >
+                      {/* 商品图片 */}
+                      <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-muted">
+                        {display?.imageUrl ? (
+                          <img
+                            src={display.imageUrl}
+                            alt={display.name || '商品图片'}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement
+                              target.style.display = 'none'
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Package className="h-6 w-6 text-muted-foreground/50" />
                           </div>
-                        </td>
+                        )}
+                      </div>
 
-                        {/* 单价 */}
-                        <td className="py-4 px-4 text-right">
-                          <p className="text-base font-semibold text-gray-900">
-                            {formatPriceUSD(item.price)}
-                          </p>
-                        </td>
+                      {/* 商品信息 */}
+                      <div className="flex-1 min-w-0">
+                        {display?.name ? (
+                          <>
+                            {display.sourceLabel && (
+                              <Badge 
+                                variant="secondary" 
+                                className="mb-1.5 bg-orange-100 text-orange-700 border-orange-200 text-xs"
+                              >
+                                <Tag className="h-3 w-3 mr-1" />
+                                {display.sourceLabel}
+                              </Badge>
+                            )}
+                            <h3 className="text-sm font-semibold text-foreground line-clamp-2 mb-1">
+                              {display.name}
+                            </h3>
+                            {specText && (
+                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                {specText}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <h3 className="text-sm font-semibold text-foreground mb-1">
+                              商品 ID: {item.productId.slice(0, 8)}...
+                            </h3>
+                            <p className="text-xs text-muted-foreground">商品信息不可用</p>
+                          </>
+                        )}
+                      </div>
 
-                        {/* 数量 */}
-                        <td className="py-4 px-4 text-center">
-                          <p className="text-base font-semibold text-gray-900">
-                            {item.quantity}
-                          </p>
-                        </td>
-
-                        {/* 小计 */}
-                        <td className="py-4 px-4 text-right">
-                          <p className="text-lg font-bold text-red-600">
-                            {formatPriceUSD(item.subtotal)}
-                          </p>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* 4️⃣ 订单合计区域 */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">订单合计</h2>
-            <div className="space-y-3">
-              <div className="flex justify-between text-gray-600">
-                <span>商品总价</span>
-                <span className="font-medium">{formatPriceUSD(itemsTotal)}</span>
+                      {/* 价格信息：单价 × 数量 + 小计 */}
+                      <div className="text-right flex-shrink-0">
+                        <p className="text-xs text-muted-foreground mb-1">
+                          {formatPriceUSD(item.price)} × {item.quantity}
+                        </p>
+                        <p className="text-lg font-bold text-primary">
+                          {formatPriceUSD(item.subtotal)}
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-              {taxAmount > 0 && (
-                <div className="flex justify-between text-gray-600">
-                  <span>销售税</span>
-                  <span className="font-medium">{formatPriceUSD(taxAmount)}</span>
+            </CardContent>
+          </Card>
+
+          {/* 5️⃣ 订单金额合计 */}
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="p-5">
+              <div className="space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">商品总价</span>
+                  <span className="font-medium text-foreground">{formatPriceUSD(itemsTotal)}</span>
                 </div>
-              )}
-              {shippingFee > 0 && (
-                <div className="flex justify-between text-gray-600">
-                  <span>运费</span>
-                  <span className="font-medium">{formatPriceUSD(shippingFee)}</span>
-                </div>
-              )}
-              <div className="border-t border-gray-200 pt-3">
+                {taxAmount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">销售税</span>
+                    <span className="font-medium text-foreground">{formatPriceUSD(taxAmount)}</span>
+                  </div>
+                )}
+                {shippingFee > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">运费</span>
+                    <span className="font-medium text-foreground">{formatPriceUSD(shippingFee)}</span>
+                  </div>
+                )}
+                
+                <Separator className="my-3" />
+                
                 <div className="flex justify-between items-center">
-                  <span className="text-lg font-semibold text-gray-900">应付总额</span>
-                  <span className="text-2xl font-bold text-red-600">
+                  <span className="text-base font-semibold text-foreground">应付总额</span>
+                  <span className="text-2xl font-bold text-primary">
                     {formatPriceUSD(grandTotal)}
                   </span>
                 </div>
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
           {/* 状态更新提示消息 */}
           {statusMessage && (
-            <div
-              className={`mb-6 p-4 rounded-lg ${
-                statusMessage.type === 'success'
-                  ? 'bg-green-50 text-green-800 border border-green-200'
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {statusMessage.type === 'success' ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                )}
-                <p className="font-medium">{statusMessage.text}</p>
-              </div>
-            </div>
+            <Card className={`rounded-xl ${
+              statusMessage.type === 'success'
+                ? 'bg-green-50 border-green-200'
+                : 'bg-red-50 border-red-200'
+            }`}>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2">
+                  {statusMessage.type === 'success' ? (
+                    <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  )}
+                  <p className={`font-medium ${
+                    statusMessage.type === 'success' ? 'text-green-800' : 'text-red-800'
+                  }`}>
+                    {statusMessage.text}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
-          {/* 5️⃣ 操作按钮 */}
-          <div className="flex flex-col sm:flex-row gap-4 mb-6">
-            <Link
-              href="/orders"
-              className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors text-center"
+          {/* 6️⃣ 操作区：返回订单列表按钮（次级样式） */}
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Button 
+              asChild 
+              variant="outline" 
+              className="flex-1 sm:flex-none"
             >
-              返回订单列表
-            </Link>
+              <Link href="/orders">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                返回订单列表
+              </Link>
+            </Button>
 
-            {/* 未支付状态：显示支付和取消按钮 */}
+            {/* 未支付状态：显示支付和取消按钮（保留现有功能） */}
             {order.status === 'pending' && (
               <>
-                <Link
-                  href={`/checkout/pay?orderId=${order.id}`}
-                  className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors text-center"
-                >
-                  去支付
-                </Link>
-                <button
+                <Button asChild className="flex-1 sm:flex-none">
+                  <Link href={`/checkout/pay?orderId=${order.id}`}>
+                    去支付
+                  </Link>
+                </Button>
+                <Button
+                  variant="destructive"
                   onClick={() => handleUpdateStatus('cancelled')}
                   disabled={isUpdatingStatus}
-                  className="flex-1 px-6 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                  className="flex-1 sm:flex-none"
                 >
-                  {isUpdatingStatus ? '处理中...' : '取消订单'}
-                </button>
+                  {isUpdatingStatus ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      处理中...
+                    </>
+                  ) : '取消订单'}
+                </Button>
               </>
             )}
 
-            {/* 已发货状态：显示确认收货按钮 */}
+            {/* 已发货状态：显示确认收货按钮（保留现有功能） */}
             {order.status === 'shipped' && (
-              <button
+              <Button
                 onClick={() => handleUpdateStatus('completed')}
                 disabled={isUpdatingStatus}
-                className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className="flex-1 sm:flex-none bg-green-600 hover:bg-green-700"
               >
-                {isUpdatingStatus ? '处理中...' : '确认收货'}
-              </button>
+                {isUpdatingStatus ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    处理中...
+                  </>
+                ) : '确认收货'}
+              </Button>
             )}
           </div>
         </div>

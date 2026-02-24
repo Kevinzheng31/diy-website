@@ -7,6 +7,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getDerivedStatus } from '@/utils/productAvailability'
 
+// MVP 稳定性修复：禁用缓存，确保管理员修改状态后前端立即生效
+export const revalidate = 0
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   try {
     const supabaseAnonKey =
@@ -25,8 +29,8 @@ export async function GET(request: NextRequest) {
     )
 
     // 查询所有上架的超级特惠商品（必须从 super_deal_products 表读取）
-    // 使用新的状态值：ON_SALE, SOLD_OUT, SCHEDULED（排除 OFF_SALE）
-    // 注意：库存为0的商品仍可显示（由前端控制是否可购买），只过滤下架商品
+    // MVP 稳定性修复：只返回 status = ON_SALE 的商品
+    // derived_status 会在后续计算（考虑库存），最终只有 ON_SALE 才会显示为可购买
     const { data, error } = await supabase
       .from('super_deal_products')
       .select(`
@@ -39,10 +43,9 @@ export async function GET(request: NextRequest) {
         discount_percent,
         stock,
         status,
-        scheduled_at,
         order_index
       `)
-      .neq('status', 'OFF_SALE')  // 只返回非下架商品（ON_SALE, SOLD_OUT, SCHEDULED）
+      .eq('status', 'ON_SALE')  // MVP 稳定性修复：只返回上架商品
       .order('order_index', { ascending: true })
 
     // 详细记录查询结果（调试用）
@@ -100,6 +103,12 @@ export async function GET(request: NextRequest) {
         )
       }
 
+      // MVP 稳定性修复：计算 derived_status（只有 ON_SALE 或 OFF_SALE）
+      const derivedStatus = getDerivedStatus({
+        status: item.status || 'OFF_SALE',
+        stock: Number(item.stock) || 0,
+      })
+      
       return {
         id: item.id,
         title: item.title,
@@ -109,14 +118,9 @@ export async function GET(request: NextRequest) {
         deal_price: finalDealPrice ? Number(finalDealPrice) : null,
         discount_percent: displayDiscountPercent,
         display_discount_percent: displayDiscountPercent || 0,
-        stock: Number(item.stock) || 0,  // P0修复：统一转换为数字（超级特惠模块）
-        status: item.status || 'OFF_SALE',  // 确保status字段存在，使用新的状态值
-        scheduled_at: item.scheduled_at || null,  // 定时上架时间
-        derived_status: getDerivedStatus({
-          status: item.status || 'OFF_SALE',
-          stock: Number(item.stock) || 0,  // P0修复：统一转换为数字
-          scheduled_at: item.scheduled_at || null
-        }),
+        stock: Number(item.stock) || 0,
+        status: item.status || 'OFF_SALE',
+        derived_status: derivedStatus,  // 只会是 ON_SALE 或 OFF_SALE
         order_index: item.order_index || 0,
       }
     })

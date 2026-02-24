@@ -134,6 +134,8 @@ export function normalizeCartItems(rawItems: any[]): CartItem[] {
         quantity: item.quantity,
         price_each: item.price_each,
         original_price: item.original_price,
+        // 保留 selected 字段（重要：不丢失用户的勾选状态）
+        selected: item.selected,
         display: {
           name: item.display.name.trim(),
           image_url: item.display.image_url,

@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useState, useCallback, ReactNode, useRef, useEffect } from 'react'
 import Toast from './Toast'
-import { setWishlistToastContext } from '@/hooks/useWishlist'
 
 interface ToastMessage {
   message: string
@@ -49,11 +48,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [])
-
-  // 将 toast 上下文传递给 useWishlist hook
-  useEffect(() => {
-    setWishlistToastContext({ showToast })
-  }, [showToast])
 
   return (
     <ToastContext.Provider value={{ showToast }}>

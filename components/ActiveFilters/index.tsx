@@ -18,7 +18,6 @@ export default function ActiveFilters() {
     (params.category && params.category.length > 0) ||
     (params.brand && params.brand.length > 0) ||
     (params.badge && params.badge.length > 0) ||
-    params.rating ||
     params.inStock === 'true' ||
     params.sort
   )
@@ -134,8 +133,6 @@ export default function ActiveFilters() {
           </button>
         </span>
       ))}
-
-      {/* rating 字段已从数据库中移除，不再显示评分筛选 */}
 
       {/* 现货 */}
       {params.inStock === 'true' && (

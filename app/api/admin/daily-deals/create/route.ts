@@ -1,5 +1,6 @@
 // Admin API 路由：今日特价管理 - 创建
 // POST /api/admin/daily-deals/create
+// 使用新的 daily_deals 表（独立价格字段）
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
@@ -30,6 +31,27 @@ export async function POST(request: NextRequest) {
     if (!body.product_id) {
       return NextResponse.json(
         { data: null, error: '商品ID为必填项' },
+        { status: 400 }
+      )
+    }
+
+    if (!body.original_price || body.original_price <= 0) {
+      return NextResponse.json(
+        { data: null, error: '原价必须大于0' },
+        { status: 400 }
+      )
+    }
+
+    if (!body.deal_price || body.deal_price <= 0) {
+      return NextResponse.json(
+        { data: null, error: '特价必须大于0' },
+        { status: 400 }
+      )
+    }
+
+    if (body.deal_price >= body.original_price) {
+      return NextResponse.json(
+        { data: null, error: '特价必须小于原价' },
         { status: 400 }
       )
     }
@@ -69,7 +91,7 @@ export async function POST(request: NextRequest) {
     // 验证商品是否存在
     const { data: product, error: productError } = await supabase
       .from('products')
-      .select('id')
+      .select('id, name')
       .eq('id', body.product_id)
       .single()
 
@@ -80,18 +102,27 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 创建今日特价
-    // 兼容字段名：优先使用 order_index，如果没有则使用 sort
-    const insertData: any = {
+    // 计算折扣百分比和节省金额
+    const originalPrice = parseFloat(body.original_price)
+    const dealPrice = parseFloat(body.deal_price)
+    const discountPercent = ((originalPrice - dealPrice) / originalPrice) * 100
+    const savedAmount = originalPrice - dealPrice
+
+    // 创建今日特价（使用新的 daily_deals 表）
+    const insertData = {
       product_id: body.product_id,
-      order_index: body.order_index ?? body.sort ?? 0,
+      original_price: originalPrice,
+      deal_price: dealPrice,
+      discount_percent: Math.round(discountPercent * 100) / 100, // 保留2位小数
+      saved_amount: Math.round(savedAmount * 100) / 100, // 保留2位小数
+      sort_order: body.sort_order ?? body.order_index ?? 0,
       is_active: body.is_active !== undefined ? body.is_active : true,
       start_at: body.start_at,
       end_at: body.end_at || null,
     }
 
     const { data: newDeal, error: insertError } = await supabase
-      .from('home_daily_deals')
+      .from('daily_deals')
       .insert(insertData)
       .select()
       .single()

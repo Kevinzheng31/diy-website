@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { getRelatedProducts } from '@/data/products'
 import { formatPriceUSD } from '@/utils/price'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface RelatedProductsProps {
   relatedProductIds: (string | number)[]
@@ -19,46 +20,48 @@ export default function RelatedProducts({ relatedProductIds }: RelatedProductsPr
   if (relatedProducts.length === 0) return null
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-6">
-      <h2 className="text-2xl font-bold text-gray-900 mb-6">相关产品</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {relatedProducts.map((product) => (
-          <Link
-            key={product.id}
-            href={`/products/${product.id}`}
-            className="group border border-gray-200 rounded-lg overflow-hidden hover:shadow-lg transition-shadow"
-          >
-            <div className="relative h-48 bg-gray-100">
-              <div
-                className="w-full h-full bg-cover bg-center group-hover:scale-110 transition-transform duration-300"
-                style={{ backgroundImage: `url(${product.image})` }}
-              />
-            </div>
-            <div className="p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-                {product.name}
-              </h3>
-              {/* rating 和 reviews 字段已从数据库中移除，不再显示评分和评价 */}
-              {/* {product.reviews > 0 && (
-                <div className="flex items-center mb-2">
-                  <span className="text-xs text-gray-600">{product.reviews} 条评价</span>
-                </div>
-              )} */}
-              <div className="flex items-center space-x-2">
-                <span className="text-lg font-bold text-red-600">
-                  {formatPriceUSD(product.currentPrice)}
-                </span>
-                {product.originalPrice > product.currentPrice && (
-                  <span className="text-sm text-gray-500 line-through">
-                    {formatPriceUSD(product.originalPrice)}
-                  </span>
-                )}
+    <Card className="bg-white">
+      <CardHeader className="pb-4">
+        <CardTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
+          <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+          猜你喜欢
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {relatedProducts.map((product) => (
+            <Link
+              key={product.id}
+              href={`/products/${product.id}`}
+              className="group bg-gray-50 rounded-lg overflow-hidden hover:shadow-md transition-all hover:bg-white border border-transparent hover:border-gray-200"
+            >
+              <div className="relative aspect-square bg-white overflow-hidden">
+                <div
+                  className="w-full h-full bg-contain bg-center bg-no-repeat group-hover:scale-105 transition-transform duration-300"
+                  style={{ backgroundImage: `url(${product.image})` }}
+                />
               </div>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </div>
+              <div className="p-3">
+                <h3 className="text-sm font-medium text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors min-h-[40px]">
+                  {product.name}
+                </h3>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-lg font-bold text-red-600">
+                    {formatPriceUSD(product.currentPrice)}
+                  </span>
+                  {product.originalPrice > product.currentPrice && (
+                    <span className="text-xs text-gray-400 line-through">
+                      {formatPriceUSD(product.originalPrice)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
-

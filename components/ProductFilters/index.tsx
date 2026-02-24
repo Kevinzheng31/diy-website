@@ -29,7 +29,6 @@ export default function ProductFilters({
     (params.category && params.category.length > 0) ||
     (params.brand && params.brand.length > 0) ||
     (params.badge && params.badge.length > 0) ||
-    params.rating ||
     params.inStock === 'true' ||
     params.sort
   )

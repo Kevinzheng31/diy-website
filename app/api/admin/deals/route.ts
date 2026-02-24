@@ -140,19 +140,19 @@ export async function POST(request: NextRequest) {
     }
 
     // 创建超级特惠商品
-    // 统一状态枚举：ON_SALE, OFF_SALE, SOLD_OUT, SCHEDULED
-    let statusValue: 'ON_SALE' | 'OFF_SALE' | 'SOLD_OUT' | 'SCHEDULED' = body.status || 'ON_SALE'
+    // MVP 稳定性修复：状态只允许 ON_SALE 和 OFF_SALE
+    let statusValue: 'ON_SALE' | 'OFF_SALE' = body.status === 'ON_SALE' ? 'ON_SALE' : 'OFF_SALE'
     
-    // 验证状态值
-    const validStatuses = ['ON_SALE', 'OFF_SALE', 'SOLD_OUT', 'SCHEDULED']
-    if (!validStatuses.includes(statusValue)) {
-      statusValue = 'ON_SALE'  // 默认值
+    // MVP 稳定性修复：库存 = 0 时强制下架
+    const stockValue = Number(body.stock) || 0
+    if (stockValue <= 0) {
+      statusValue = 'OFF_SALE'
     }
     
-    // 如果状态是SCHEDULED，必须提供scheduled_at
-    if (statusValue === 'SCHEDULED' && !body.scheduled_at) {
+    // MVP 稳定性修复：库存 = 0 时禁止上架
+    if (body.status === 'ON_SALE' && stockValue <= 0) {
       return NextResponse.json(
-        { data: null, error: '定时上架必须填写上架时间' },
+        { data: null, error: '库存为 0 时无法上架商品，请先设置库存' },
         { status: 400 }
       )
     }
@@ -167,17 +167,11 @@ export async function POST(request: NextRequest) {
       deal_price: finalDealPrice ? Number(finalDealPrice) : null,
       discount_percent: finalDiscountPercent || null,
       currency: body.currency || 'USD',
-      stock: body.stock || 0,
+      stock: stockValue,
       condition_note: body.condition_note || null,
       order_index: body.order_index ?? 0,
       status: statusValue,
-    }
-    
-    // 只有SCHEDULED状态才设置scheduled_at
-    if (statusValue === 'SCHEDULED' && body.scheduled_at) {
-      insertData.scheduled_at = body.scheduled_at
-    } else {
-      insertData.scheduled_at = null
+      scheduled_at: null,  // 清空定时上架字段
     }
 
     const { data: newDeal, error: insertError } = await supabase

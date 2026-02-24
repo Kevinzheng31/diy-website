@@ -21,28 +21,30 @@ export async function GET(request: NextRequest) {
       { auth: { persistSession: false } }
     )
 
-    // 查询所有今日特价，JOIN products 表获取商品信息，按 order_index 排序
-    // 注意：兼容 sort 字段（如果 order_index 不存在）
+    // 查询所有今日特价，JOIN products 表获取商品信息，按 sort_order 排序
+    // 使用新的 daily_deals 表（包含独立价格字段）
     const { data, error } = await supabase
-      .from('home_daily_deals')
+      .from('daily_deals')
       .select(`
         id,
         product_id,
-        order_index,
-        sort,
+        original_price,
+        deal_price,
+        discount_percent,
+        saved_amount,
+        sort_order,
         is_active,
         start_at,
         end_at,
         created_at,
+        updated_at,
         product:products!product_id (
           id,
           name,
-          image_url,
-          price_current,
-          price_original
+          image_url
         )
       `)
-      .order('order_index', { ascending: true, nullsFirst: false })
+      .order('sort_order', { ascending: true, nullsFirst: false })
 
     if (error) {
       console.error('[DailyDealsAdmin] query error:', error)
@@ -52,16 +54,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // 统一字段名：如果使用 sort，转换为 order_index
-    const normalizedData = (data || []).map((item: any) => ({
-      ...item,
-      order_index: item.order_index ?? item.sort ?? 0,
-    }))
-
-    console.log('[DailyDealsAdmin] loaded', normalizedData.length, 'deals')
+    console.log('[DailyDealsAdmin] loaded', (data || []).length, 'deals')
 
     return NextResponse.json({
-      data: normalizedData,
+      data: data || [],
       error: null
     })
   } catch (error: unknown) {

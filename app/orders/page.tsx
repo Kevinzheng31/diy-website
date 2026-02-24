@@ -7,6 +7,10 @@ import { useAuth } from '@/store/authStore'
 import { formatPriceUSD } from '@/utils/price'
 import { supabase } from '@/lib/supabaseClient'
 import type { Session } from '@supabase/supabase-js'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Loader2, Package, Copy, Check } from 'lucide-react'
 
 // 订单数据类型（从 API 返回）
 interface Order {
@@ -215,112 +219,120 @@ export default function OrdersPage() {
     ordersData: orders // 输出完整的 orders 数组以便调试
   })
 
+  // 状态配置：文本、颜色样式
+  const statusConfig: Record<string, { text: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; className: string }> = {
+    'pending': { text: '待处理', variant: 'secondary', className: 'bg-amber-100 text-amber-700 hover:bg-amber-100 border-amber-200' },
+    'paid': { text: '已支付', variant: 'secondary', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100 border-blue-200' },
+    'processing': { text: '处理中', variant: 'secondary', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100 border-blue-200' },
+    'shipped': { text: '已发货', variant: 'secondary', className: 'bg-sky-100 text-sky-700 hover:bg-sky-100 border-sky-200' },
+    'completed': { text: '已完成', variant: 'secondary', className: 'bg-green-100 text-green-700 hover:bg-green-100 border-green-200' },
+    'cancelled': { text: '已取消', variant: 'secondary', className: 'bg-gray-100 text-gray-500 hover:bg-gray-100 border-gray-200' },
+  }
+
+  // 复制订单编号的状态
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null)
+
+  const handleCopyOrderId = async (orderId: string) => {
+    try {
+      await navigator.clipboard.writeText(orderId)
+      setCopiedOrderId(orderId)
+      setTimeout(() => setCopiedOrderId(null), 2000)
+    } catch (err) {
+      console.error('复制失败:', err)
+    }
+  }
+
   // 【修复 1】如果认证状态还未初始化完成，显示加载中
-  // 不要过早判断 session，避免触发 not-found
-  // 这是最优先的判断，确保在 auth hydrate 完成前不进行任何其他判断
   if (!isAuthHydrated) {
     console.log('[Orders Render] 分支: !isAuthHydrated，显示加载中')
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">加载中...</p>
-      </div>
-    )
-  }
-
-  // 【修复 2】如果未登录，使用 router.replace 跳转到登录页面
-  // 不要返回 null，避免 Next.js 认为应该渲染 404 (not-found)
-  // 只有在 isHydrated = true 之后才判断 currentUser
-  // 如果未登录，跳转逻辑已经在 useEffect 中处理，这里只显示提示信息
-  if (!currentUser) {
-    console.log('[Orders Render] 分支: !currentUser，显示跳转提示')
-    // useEffect 中已经处理了跳转，这里只显示等待跳转的提示
-    // 不要返回 null，避免触发 not-found
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">正在跳转到登录页面...</p>
-      </div>
-    )
-  }
-
-  // 【修复 3】明确区分 isLoading（请求中）和 orders.length === 0（请求成功但没有数据）
-  // 禁止使用 !orders.length 来判断是否加载中
-  // 只使用 isLoading 来判断是否正在加载
-  if (isLoading) {
-    console.log('[Orders Render] 分支: isLoading = true，显示加载中')
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">加载中...</p>
-      </div>
-    )
-  }
-
-  // 【修复 4】如果不在加载中且没有错误，应该显示内容
-  // 即使是空列表也应该显示空状态，而不是加载中
-  // 如果 orders.length === 0 且 !isLoading，说明请求成功但没有数据，显示空状态
-
-  // 错误状态（但不跳转登录，只显示错误）
-  if (error) {
-    console.log('[Orders Render] 分支: 有错误，显示错误信息')
-    return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="container mx-auto px-4 py-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-6">我的订单</h1>
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
-            <p className="text-yellow-800 mb-4">{error}</p>
-            <button
-              onClick={() => {
-                setError(null)
-                setIsLoading(true)
-                isFetchingRef.current = false // 重置请求锁，允许重新请求
-                // 触发重新请求（通过改变依赖项或直接调用）
-                window.location.reload()
-              }}
-              className="px-6 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
-            >
-              刷新页面
-            </button>
-          </div>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">加载中...</p>
         </div>
       </div>
     )
   }
 
-  // 【修复 5】正常渲染：不在加载中，没有错误，显示订单列表或空状态
-  // 这里不再判断 orders.length，因为已经在上面区分了 isLoading 和空列表
+  // 【修复 2】如果未登录，显示跳转提示
+  if (!currentUser) {
+    console.log('[Orders Render] 分支: !currentUser，显示跳转提示')
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">正在跳转到登录页面...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // 【修复 3】加载中状态
+  if (isLoading) {
+    console.log('[Orders Render] 分支: isLoading = true，显示加载中')
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">正在加载订单...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // 错误状态
+  if (error) {
+    console.log('[Orders Render] 分支: 有错误，显示错误信息')
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+          <h1 className="text-2xl font-bold tracking-tight mb-6">我的订单</h1>
+          <Card className="border-amber-200 bg-amber-50">
+            <CardContent className="py-6">
+              <p className="text-amber-800 mb-4">{error}</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setError(null)
+                  setIsLoading(true)
+                  isFetchingRef.current = false
+                  window.location.reload()
+                }}
+                className="border-amber-300 text-amber-700 hover:bg-amber-100"
+              >
+                刷新页面
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  // 【修复 5】正常渲染
   console.log('[Orders Render] 分支: 正常渲染，orders.length =', orders.length)
   
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">我的订单</h1>
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* 页面标题 */}
+        <h1 className="text-2xl font-bold tracking-tight mb-6">我的订单</h1>
 
         {orders.length === 0 ? (
           // 空状态
-          <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
-            <svg
-              className="w-24 h-24 mx-auto mb-4 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            <p className="text-gray-600 text-lg mb-4">您还没有订单</p>
-            <p className="text-gray-500 mb-6">去逛逛商品吧</p>
-            <Link
-              href="/"
-              className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              去购物
-            </Link>
-          </div>
+          <Card className="rounded-xl shadow-sm">
+            <CardContent className="py-16 text-center">
+              <Package className="h-16 w-16 mx-auto mb-4 text-muted-foreground/50" />
+              <p className="text-lg font-medium text-foreground mb-2">您还没有订单</p>
+              <p className="text-muted-foreground mb-6">去逛逛商品吧</p>
+              <Button asChild>
+                <Link href="/">去购物</Link>
+              </Button>
+            </CardContent>
+          </Card>
         ) : (
-          // 订单列表
+          // 订单列表 - 卡片化展示
           <div className="space-y-4">
             {orders.map((order) => {
               const orderDate = new Date(order.created_at)
@@ -332,61 +344,75 @@ export default function OrdersPage() {
                 minute: '2-digit'
               })
 
-              // 状态显示文本
-              const statusText: Record<string, string> = {
-                'pending': '待处理',
-                'paid': '已支付',
-                'processing': '处理中',
-                'shipped': '已发货',
-                'completed': '已完成',
-                'cancelled': '已取消'
+              const status = statusConfig[order.status] || { 
+                text: order.status, 
+                variant: 'outline' as const, 
+                className: '' 
               }
 
               return (
-                <div
-                  key={order.id}
-                  className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow"
+                <Card 
+                  key={order.id} 
+                  className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
                 >
-                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                    {/* 订单信息 */}
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-2">
-                        <h3 className="text-lg font-semibold text-gray-900">订单编号</h3>
-                        <span className="text-gray-600 font-mono text-sm">{order.id}</span>
+                  <CardContent className="p-5">
+                    {/* 顶部区域：状态 + 金额 */}
+                    <div className="flex items-center justify-between mb-4">
+                      <Badge 
+                        variant={status.variant}
+                        className={`font-medium ${status.className}`}
+                      >
+                        {status.text}
+                      </Badge>
+                      <span className="text-xl font-bold text-foreground">
+                        {formatPriceUSD(order.total_amount || 0)}
+                      </span>
+                    </div>
+
+                    {/* 中部信息区 */}
+                    <div className="space-y-2 mb-4">
+                      {/* 订单编号 - 可复制 */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">订单编号</span>
+                        <code className="text-xs font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                          {order.id.slice(0, 8)}...
+                        </code>
+                        <button
+                          onClick={() => handleCopyOrderId(order.id)}
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          title="复制完整订单编号"
+                        >
+                          {copiedOrderId === order.id ? (
+                            <Check className="h-3.5 w-3.5 text-green-500" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
+
+                      {/* 下单时间 + 收货人 */}
+                      <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                         <div>
-                          <span className="text-gray-500">下单时间：</span>
-                          <span className="font-medium">{formattedDate}</span>
+                          <span className="text-muted-foreground">下单时间：</span>
+                          <span className="text-foreground">{formattedDate}</span>
                         </div>
                         <div>
-                          <span className="text-gray-500">订单状态：</span>
-                          <span className="font-medium">{statusText[order.status] || order.status}</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500">收货人：</span>
-                          <span className="font-medium">{order.shipping_name}</span>
+                          <span className="text-muted-foreground">收货人：</span>
+                          <span className="text-foreground">{order.shipping_name}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* 订单金额和操作 */}
-                    <div className="flex flex-col md:flex-row md:items-center gap-4">
-                      <div className="text-right">
-                        <p className="text-sm text-gray-600 mb-1">订单金额</p>
-                        <p className="text-2xl font-bold text-red-600">
-                          {formatPriceUSD(order.total_amount || 0)}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/orders/${order.id}`}
-                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold text-center"
-                      >
-                        查看详情
-                      </Link>
+                    {/* 底部操作区 */}
+                    <div className="pt-3 border-t">
+                      <Button asChild className="w-full sm:w-auto">
+                        <Link href={`/orders/${order.id}`}>
+                          查看详情
+                        </Link>
+                      </Button>
                     </div>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
               )
             })}
           </div>

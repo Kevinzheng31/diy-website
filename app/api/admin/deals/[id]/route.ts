@@ -94,30 +94,44 @@ export async function PATCH(
     if (body.stock !== undefined) updateData.stock = body.stock
     if (body.condition_note !== undefined) updateData.condition_note = body.condition_note
     if (body.order_index !== undefined) updateData.order_index = body.order_index
-    // 统一状态枚举：ON_SALE, OFF_SALE, SOLD_OUT, SCHEDULED
+    // MVP 稳定性修复：状态只允许 ON_SALE 和 OFF_SALE
     if (body.status !== undefined) {
-      // 验证状态值
-      const validStatuses = ['ON_SALE', 'OFF_SALE', 'SOLD_OUT', 'SCHEDULED']
+      const validStatuses = ['ON_SALE', 'OFF_SALE']
       if (validStatuses.includes(body.status)) {
         updateData.status = body.status
-        
-        // 如果状态是SCHEDULED，必须提供scheduled_at
-        if (body.status === 'SCHEDULED') {
-          if (!body.scheduled_at) {
-            return NextResponse.json(
-              { data: null, error: '定时上架必须填写上架时间' },
-              { status: 400 }
-            )
-          }
-          updateData.scheduled_at = body.scheduled_at
-        } else {
-          // 非SCHEDULED状态，清空scheduled_at
-          updateData.scheduled_at = null
-        }
+      } else {
+        // 不允许的状态值，忽略或转换为 OFF_SALE
+        console.warn(`不允许的状态值: ${body.status}，忽略此字段`)
       }
+      // 清空 scheduled_at（不再支持定时上架）
+      updateData.scheduled_at = null
     }
-    if (body.scheduled_at !== undefined && body.status === 'SCHEDULED') {
-      updateData.scheduled_at = body.scheduled_at
+    
+    // MVP 稳定性修复：库存 = 0 时强制下架
+    // 需要获取当前库存和新库存来判断
+    let finalStock = body.stock
+    if (finalStock === undefined) {
+      // 如果没有更新库存，需要查询当前库存
+      const { data: currentProduct } = await supabase
+        .from('super_deal_products')
+        .select('stock')
+        .eq('id', params.id)
+        .single()
+      finalStock = currentProduct?.stock ?? 0
+    }
+    
+    // 如果最终库存 = 0，强制设置状态为 OFF_SALE
+    if (finalStock !== undefined && finalStock <= 0) {
+      updateData.status = 'OFF_SALE'
+      updateData.scheduled_at = null
+    }
+    
+    // 如果尝试将状态设为 ON_SALE 但库存为 0，阻止操作
+    if (body.status === 'ON_SALE' && finalStock <= 0) {
+      return NextResponse.json(
+        { data: null, error: '库存为 0 时无法上架商品，请先补充库存' },
+        { status: 400 }
+      )
     }
 
     // 检查是否有字段需要更新

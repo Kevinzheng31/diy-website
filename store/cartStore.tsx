@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { normalizeCartItems } from '@/utils/cartNormalize'
+import { supabase } from '@/lib/supabaseClient'
 
 // 商品展示快照（用于购物车、结算、订单展示）
 export interface ItemDisplaySnapshot {
@@ -21,6 +22,9 @@ export interface CartItem {
   quantity: number  // 数量（必须 >= 1）
   price_each: number  // 单价快照（最终成交价，必须 > 0）
   original_price?: number  // 原价（可选，展示用）
+  
+  // 选中状态（用于结算）
+  selected: boolean  // 是否选中参与结算（默认 true）
   
   // 展示快照（必须存在）
   display: ItemDisplaySnapshot  // 展示信息快照（必须存在，且display.name必须非空）
@@ -43,9 +47,14 @@ interface CartState {
   ) => void
   removeFromCart: (skuId: string | number) => void
   updateQuantity: (skuId: string | number, quantity: number) => void
+  toggleSelected: (skuId: string | number) => void  // 切换选中状态
+  selectAll: (selected: boolean) => void  // 全选/取消全选
   clearCart: () => void
   getTotal: () => number
   getItemCount: () => number
+  getSelectedItems: () => CartItem[]  // 获取选中的商品
+  getSelectedTotal: () => number  // 获取选中商品的总价
+  getSelectedCount: () => number  // 获取选中商品的数量
 }
 
 // localStorage 键名
@@ -59,7 +68,13 @@ function normalizeAndValidateCartItems(data: any): CartItem[] {
   }
 
   // 使用规范化函数处理数据
-  return normalizeCartItems(data)
+  const normalized = normalizeCartItems(data)
+  
+  // 确保每个商品都有 selected 字段（向后兼容旧数据）
+  return normalized.map(item => ({
+    ...item,
+    selected: item.selected !== undefined ? item.selected : true  // 旧数据默认选中
+  }))
 }
 
 // 创建 Context
@@ -116,6 +131,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, isHydrated])
 
+  // 监听 Supabase auth 状态变化，在退出登录时清空购物车
+  // 这是防止跨账号购物车数据残留的关键逻辑
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log('[CartStore] Auth state changed:', event)
+      
+      if (event === 'SIGNED_OUT') {
+        console.log('[CartStore] 用户已退出登录，清空购物车')
+        // 1. 清空内存中的购物车状态
+        setItems([])
+        // 2. 立即清除 localStorage 中的购物车数据（确保彻底清除）
+        try {
+          localStorage.removeItem(CART_STORAGE_KEY)
+          console.log('[CartStore] 已清除 localStorage 购物车数据')
+        } catch (error) {
+          console.error('[CartStore] 清除 localStorage 失败:', error)
+        }
+      }
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
+
   // 添加商品到购物车（统一SKU抽象）
   const addToCart = (
     skuType: 'product' | 'super_deal' | 'build' | 'custom_build',
@@ -162,6 +202,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           sku_id: skuId,
           quantity: 1,
           price_each: priceEach,
+          selected: true,  // 新加入的商品默认选中
           display: {
             name: display.name.trim(),
             image_url: display.image_url,
@@ -173,8 +214,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           newItem.original_price = originalPrice
         }
         const updated = [...normalized, newItem]
-        // 规范化新数据
-        return normalizeCartItems(updated)
+        // 规范化新数据（确保 selected 字段保留）
+        return normalizeAndValidateCartItems(updated)
       }
     })
   }
@@ -212,6 +253,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([])
   }
 
+  // 切换商品选中状态
+  const toggleSelected = (skuId: string | number) => {
+    setItems((prevItems) => {
+      const normalized = normalizeAndValidateCartItems(prevItems)
+      return normalized.map((item) =>
+        String(item.sku_id) === String(skuId)
+          ? { ...item, selected: !item.selected }
+          : item
+      )
+    })
+  }
+
+  // 全选/取消全选
+  const selectAll = (selected: boolean) => {
+    setItems((prevItems) => {
+      const normalized = normalizeAndValidateCartItems(prevItems)
+      return normalized.map((item) => ({ ...item, selected }))
+    })
+  }
+
   // 计算总价（需要从 products 数据源获取价格）
   const getTotal = (): number => {
     // 这个方法需要在购物车页面中实现，因为需要访问产品数据
@@ -224,15 +285,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return items.reduce((total, item) => total + item.quantity, 0)
   }
 
+  // 获取选中的商品列表
+  const getSelectedItems = (): CartItem[] => {
+    return items.filter((item) => item.selected)
+  }
+
+  // 获取选中商品的总价
+  const getSelectedTotal = (): number => {
+    return items
+      .filter((item) => item.selected)
+      .reduce((total, item) => total + item.price_each * item.quantity, 0)
+  }
+
+  // 获取选中商品的数量
+  const getSelectedCount = (): number => {
+    return items
+      .filter((item) => item.selected)
+      .reduce((total, item) => total + item.quantity, 0)
+  }
+
   const value: CartState = {
     items,
     isHydrated,
     addToCart,
     removeFromCart,
     updateQuantity,
+    toggleSelected,
+    selectAll,
     clearCart,
     getTotal,
-    getItemCount
+    getItemCount,
+    getSelectedItems,
+    getSelectedTotal,
+    getSelectedCount
   }
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

@@ -59,7 +59,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen surface-variant">
       <div className="container mx-auto px-4 py-8">
-        <h1 className="section-title text-3xl font-bold mb-8">Admin Dashboard</h1>
+        <h1 className="section-title text-3xl font-bold mb-8">PC&Peripherals 管理后台</h1>
 
         {/* 统计卡片 */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -169,10 +169,10 @@ export default function AdminPage() {
               ✨ 新品上市
             </Link>
             <Link
-              href="/admin/home/build-recommendations"
+              href="/admin/pc-builds"
               className="px-6 py-4 bg-indigo-600 text-on-dark rounded-lg hover:bg-indigo-700 transition-colors font-semibold text-center"
             >
-              🖥️ 装机配置
+              🖥️ 装机方案管理
             </Link>
             <Link
               href="/admin/super-deals"

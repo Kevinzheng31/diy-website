@@ -7,7 +7,6 @@ export interface FilterOptions {
   categories?: string[]
   brands?: string[]
   badges?: string[] // 标签：新品、热销、特价
-  minRating?: string | number // 最低评分
   inStock?: boolean // 是否现货
   sort?: 'price-asc' | 'price-desc' | 'newest' | ''
 }
@@ -52,8 +51,6 @@ export function filterProducts(products: NormalizedProduct[], options: FilterOpt
     result = result.filter((p) => brands.includes(p.brand))
   }
 
-  // badge 字段已从数据库中移除，不再筛选
-  // rating 字段已从数据库中移除，不再筛选
   // 是否现货
   if (inStock !== undefined && inStock) {
     result = result.filter((p) => p.stock > 0)

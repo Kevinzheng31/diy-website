@@ -2,6 +2,8 @@
 
 import { Component, ReactNode } from 'react'
 import Header from '@/components/Header'
+import BrandLogo from '@/components/BrandLogo'
+import { HomeRefreshProvider } from '@/components/HomeRefreshContext'
 import { CartProvider } from '@/store/cartStore'
 import { AuthProvider } from '@/store/authStore'
 import { OrderProvider } from '@/store/orderStore'
@@ -39,6 +41,9 @@ class ClientLayoutErrorBoundary extends Component<
       return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center">
           <div className="text-center">
+            <div className="flex justify-center mb-6">
+              <BrandLogo variant="full" />
+            </div>
             <h2 className="text-2xl font-bold text-red-600 mb-4">应用初始化失败</h2>
             <p className="text-gray-600 mb-4">{this.state.error?.message || '未知错误'}</p>
             <button
@@ -63,8 +68,10 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
         <OrderProvider>
           <CartProvider>
             <ToastProvider>
-              <Header />
-              {children}
+              <HomeRefreshProvider>
+                <Header />
+                {children}
+              </HomeRefreshProvider>
             </ToastProvider>
           </CartProvider>
         </OrderProvider>
