@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import type { NewProduct } from '@/types/homeContent'
 
 type DataState = 'loading' | 'ready' | 'error'
@@ -16,6 +18,7 @@ type DataState = 'loading' | 'ready' | 'error'
  * 用于首页展示新品上市列表
  */
 export default function NewProducts() {
+  const { language } = useI18n()
   const [newProducts, setNewProducts] = useState<NewProduct[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
 
@@ -26,7 +29,7 @@ export default function NewProducts() {
         setDataState('loading')
         setNewProducts([])
         
-        const response = await fetch('/api/home/new-products', {
+        const response = await fetch(withLanguageQuery('/api/home/new-products', language), {
           cache: 'no-store'
         })
         const result = await response.json()
@@ -46,7 +49,7 @@ export default function NewProducts() {
     }
 
     loadData()
-  }, [])
+  }, [language])
 
   return (
     <section className="py-12 bg-muted/30">

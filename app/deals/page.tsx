@@ -2,7 +2,9 @@
 
 import { useState, useEffect, Suspense, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Separator } from '@/components/ui/separator'
+import { withLanguageQuery } from '@/utils/i18n/common'
 
 // Dashboard 组件
 import DealsSummaryPanel from '@/components/deals/DealsSummaryPanel'
@@ -43,6 +45,7 @@ interface DealsStats {
 
 function DealsContent() {
   const searchParams = useSearchParams()
+  const { language } = useI18n()
   
   // 产品数据
   const [products, setProducts] = useState<DealProduct[]>([])
@@ -94,7 +97,7 @@ function DealsContent() {
         setLoading(true)
         setError(null)
 
-        const response = await fetch('/api/deals', { cache: 'no-store' })
+        const response = await fetch(withLanguageQuery('/api/deals', language), { cache: 'no-store' })
         const result = await response.json()
 
         if (result.error) {
@@ -183,7 +186,7 @@ function DealsContent() {
     }
 
     loadProducts()
-  }, [])
+  }, [language])
 
   // 筛选产品
   const filteredProducts = useMemo(() => {

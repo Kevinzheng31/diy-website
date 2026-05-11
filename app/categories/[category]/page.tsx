@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import ProductCard from '@/components/ProductCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import FilterDrawer from '@/components/FilterDrawer'
 import ActiveFilters from '@/components/ActiveFilters'
 import { getCategoryByRoute } from '@/data/categoryMapping'
@@ -10,12 +11,14 @@ import { filterProducts, extractBrands } from '@/utils/filterProducts'
 import { parseFilterParams } from '@/utils/urlParams'
 import { transformProduct, NormalizedProduct } from '@/types/product'
 import { getCategoryImage } from '@/utils/getCategoryImage'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import type { Category } from '@/types/category'
 import Link from 'next/link'
 
 function CategoryContent() {
   const params = useParams()
   const searchParams = useSearchParams()
+  const { language } = useI18n()
   const categoryRoute = params.category as string
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [allProductsInCategory, setAllProductsInCategory] = useState<NormalizedProduct[]>([])
@@ -75,7 +78,10 @@ function CategoryContent() {
           const categorySlug = categoryRoute
           
           // MVP 稳定性修复：禁用缓存，确保每次刷新都获取最新状态
-          const response = await fetch(`/api/products?category=${encodeURIComponent(categorySlug)}`, { cache: 'no-store' })
+          const response = await fetch(
+            withLanguageQuery(`/api/products?category=${encodeURIComponent(categorySlug)}`, language),
+            { cache: 'no-store' }
+          )
           const result = await response.json()
 
           if (result.error) {
@@ -105,7 +111,7 @@ function CategoryContent() {
     } else {
       setLoading(false)
     }
-  }, [categoryRoute])
+  }, [categoryRoute, language])
 
   // 如果分类不存在，显示 404 页面
   if (!loading && !categoryInfo) {

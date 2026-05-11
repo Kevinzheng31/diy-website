@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import BrandLogo from '@/components/BrandLogo'
 import { BRAND_NAME } from '@/config/brand'
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher'
+import { useI18n } from '@/components/i18n'
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -20,18 +22,27 @@ export default function Header() {
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false)
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
+  const [isScrolled, setIsScrolled] = useState(false)
+
   const pathname = usePathname()
   const router = useRouter()
   const { getItemCount, isHydrated: isCartHydrated } = useCart()
   const { currentUser, logout, isHydrated: isAuthHydrated } = useAuth()
+  const { triggerHomeRefresh } = useHomeRefresh()
+  const { t } = useI18n()
+
   const itemCount = getItemCount()
   const userMenuRef = useRef<HTMLDivElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const { triggerHomeRefresh } = useHomeRefresh()
 
-  // 点击外部关闭用户菜单
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const onScroll = () => setIsScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setIsUserMenuOpen(false)
       }
@@ -40,215 +51,158 @@ export default function Header() {
     if (isUserMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside)
     }
-
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [isUserMenuOpen])
 
-  const handleLogout = () => {
-    logout()
-    setIsUserMenuOpen(false)
-  }
+  const navItems = [
+    { href: '/', label: t('header.home'), match: '/' },
+    { href: '/deals?from=super', label: t('header.superDeals'), match: '/deals' },
+    { href: '/build-center', label: t('header.buildCenter'), match: '/build-center' },
+    { href: '/orders', label: t('header.orders'), match: '/orders' },
+    { href: '/help', label: t('header.help'), match: '/help' },
+  ]
 
-  const isActive = (path: string) => {
-    if (path === '/') {
-      return pathname === '/'
-    }
-    return pathname.startsWith(path)
+  const isActive = (path: string) => (path === '/' ? pathname === '/' : pathname.startsWith(path))
+
+  const handleSearchSubmit = (query: string) => {
+    const normalized = query.trim()
+    if (!normalized) return
+    saveRecentSearch(normalized)
+    setIsSuggestionsOpen(false)
+    router.push(`/search?q=${encodeURIComponent(normalized)}`)
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 pointer-events-none">
-      <div className="h-[72px] flex items-center px-4 md:px-6 pointer-events-none">
-        {/* 品牌门头：点击 Logo 触发“真实刷新”体验（见 HomeRefreshContext） */}
-        <div className="shrink-0 mr-4 md:mr-0 pointer-events-auto">
+    <header className={`sticky top-0 z-50 w-full border-b transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isScrolled ? 'glass-nav border-white/70 shadow-[0_10px_30px_rgba(15,23,42,0.08)]' : 'border-transparent bg-transparent'}`}>
+      <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center px-4 md:px-6">
+        <div className="shrink-0 mr-4 md:mr-6">
           <button
             type="button"
             onClick={(e) => {
               e.preventDefault()
               triggerHomeRefresh()
             }}
-            className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
-            aria-label={`${BRAND_NAME}，点击刷新首页`}
+            className="flex items-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            aria-label={`${BRAND_NAME}, ${t('header.home')}`}
           >
             <BrandLogo variant="header" priority />
           </button>
         </div>
 
-        {/* 桌面端导航：与 Logo 留足间距 */}
-        <nav className="hidden md:flex items-center gap-6 text-sm ml-12 pointer-events-auto">
-          <Link 
-            href="/" 
-            className={`transition-colors hover:text-foreground/80 ${
-              isActive('/') ? 'text-foreground font-medium' : 'text-foreground/60'
-            }`}
-          >
-            首页
-          </Link>
-          <Link 
-            href="/deals?from=super" 
-            className={`transition-colors hover:text-foreground/80 flex items-center gap-1 ${
-              isActive('/deals') ? 'text-foreground font-medium' : 'text-foreground/60'
-            }`}
-          >
-            <span className="text-orange-500">🔥</span>
-            超级特惠
-          </Link>
-          <Link 
-            href="/build-center" 
-            className={`transition-colors hover:text-foreground/80 ${
-              isActive('/build-center') ? 'text-foreground font-medium' : 'text-foreground/60'
-            }`}
-          >
-            装机中心
-          </Link>
-          {/* 产品分类 - 使用 static 定位的外层容器包裹按钮和 MegaMenu */}
+        <nav className="hidden shrink-0 items-center gap-5 text-sm md:flex">
+          {navItems.slice(0, 3).map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`whitespace-nowrap rounded-full px-2.5 py-1.5 transition-all duration-300 ${isActive(item.match) ? 'bg-white/80 text-foreground shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-foreground/65 hover:text-foreground'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+
           <div
             className="relative"
             onMouseEnter={() => setIsMegaMenuOpen(true)}
             onMouseLeave={() => setIsMegaMenuOpen(false)}
           >
-            {/* 一级菜单按钮 */}
-            <button 
-              className={`transition-colors hover:text-foreground/80 flex items-center gap-1 ${
-                isActive('/products') ? 'text-foreground font-medium' : 'text-foreground/60'
+            <button
+              className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 transition-all duration-300 ${isActive('/products') ? 'bg-white/80 text-foreground shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-foreground/65 hover:text-foreground'
               }`}
             >
-              产品分类
-              <svg 
-                className={`w-4 h-4 transition-transform ${isMegaMenuOpen ? 'rotate-180' : ''}`} 
-                fill="none" 
-                stroke="currentColor" 
+              {t('header.products')}
+              <svg
+                className={`w-4 h-4 transition-transform ${isMegaMenuOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-            
-            {/* MegaMenu 下拉菜单 - 作为父级容器的子节点 */}
-            <MegaMenu 
-              isOpen={isMegaMenuOpen} 
-              onClose={() => setIsMegaMenuOpen(false)} 
-            />
+            <MegaMenu isOpen={isMegaMenuOpen} onClose={() => setIsMegaMenuOpen(false)} />
           </div>
-          <Link 
-            href="/orders" 
-            className={`transition-colors hover:text-foreground/80 ${
-              isActive('/orders') ? 'text-foreground font-medium' : 'text-foreground/60'
-            }`}
-          >
-            我的订单
-          </Link>
-          <Link 
-            href="/help" 
-            className={`transition-colors hover:text-foreground/80 ${
-              isActive('/help') ? 'text-foreground font-medium' : 'text-foreground/60'
-            }`}
-          >
-            帮助中心
-          </Link>
+
+          {navItems.slice(3).map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`whitespace-nowrap rounded-full px-2.5 py-1.5 transition-all duration-300 ${isActive(item.match) ? 'bg-white/80 text-foreground shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-foreground/65 hover:text-foreground'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* 搜索框 - 中间 */}
-        <div className="flex flex-1 items-center justify-center px-4 md:px-8 pointer-events-auto">
+        <div className="flex flex-1 items-center justify-center px-4 md:px-6">
           <div className="relative w-full max-w-md">
-            <svg 
-              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24"
-            >
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             <Input
-              ref={searchInputRef}
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onFocus={() => setIsSuggestionsOpen(true)}
-              placeholder="搜索产品..."
-              className="w-full pl-10 pr-4 h-9 bg-muted/50"
+              placeholder={t('header.searchPlaceholder')}
+              className="h-10 w-full rounded-full border-white/70 bg-white/72 pl-10 pr-4 shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const query = (e.target as HTMLInputElement).value.trim()
-                  if (query) {
-                    setIsSuggestionsOpen(false)
-                    saveRecentSearch(query)
-                    router.push(`/search?q=${encodeURIComponent(query)}`)
-                  }
-                }
+                if (e.key === 'Enter') handleSearchSubmit((e.target as HTMLInputElement).value)
               }}
             />
-
-            {/* 搜索建议面板 */}
             <SearchSuggestions
               isOpen={isSuggestionsOpen}
               onClose={() => setIsSuggestionsOpen(false)}
               onSelectSuggestion={(keyword) => {
                 setSearchInput(keyword)
-                setIsSuggestionsOpen(false)
-                saveRecentSearch(keyword)
-                router.push(`/search?q=${encodeURIComponent(keyword)}`)
+                handleSearchSubmit(keyword)
               }}
             />
           </div>
         </div>
 
-        {/* 用户中心和购物车 - 右侧 */}
-        <div className="flex items-center gap-2 pointer-events-auto">
-          {/* 购物车 */}
-          <Link 
-            href="/cart" 
-            className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+
+          <Link
+            href="/cart"
+            className="relative inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-accent/80 hover:text-accent-foreground transition-all duration-300"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
-            {/* 购物车数量徽标 */}
             {isCartHydrated && itemCount > 0 && (
-              <Badge 
-                variant="destructive" 
-                className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1.5 flex items-center justify-center text-xs"
-              >
+              <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1.5 flex items-center justify-center text-xs">
                 {itemCount > 99 ? '99+' : itemCount}
               </Badge>
             )}
           </Link>
 
-          {/* 用户菜单 */}
           {isAuthHydrated && (
             <>
               {currentUser ? (
                 <div className="relative hidden md:block" ref={userMenuRef}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="gap-2"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setIsUserMenuOpen(!isUserMenuOpen)} className="gap-2 rounded-full px-3">
                     <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10">
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
                     </div>
-                    <span className="text-sm">{currentUser.name}</span>
-                    <svg className="h-4 w-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
+                    <span className="text-sm whitespace-nowrap">{currentUser.name}</span>
                   </Button>
-
-                  {/* 下拉菜单 */}
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-xl border bg-popover p-1 shadow-lg">
+                    <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-white/70 bg-popover/95 p-1.5 shadow-[0_20px_40px_rgba(15,23,42,0.16)]">
                       <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent transition-colors"
+                        onClick={() => {
+                          logout()
+                          setIsUserMenuOpen(false)
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors hover:bg-accent/70"
                       >
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                        </svg>
-                        退出登录
+                        {t('header.logout')}
                       </button>
                     </div>
                   )}
@@ -256,23 +210,17 @@ export default function Header() {
               ) : (
                 <div className="hidden md:flex items-center gap-2">
                   <Button variant="ghost" size="sm" asChild>
-                    <Link href="/login">登录</Link>
+                    <Link href="/login">{t('header.login')}</Link>
                   </Button>
                   <Button size="sm" asChild>
-                    <Link href="/register">注册</Link>
+                    <Link href="/register">{t('header.register')}</Link>
                   </Button>
                 </div>
               )}
             </>
           )}
 
-          {/* 移动端菜单按钮 */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="md:hidden h-9 w-9 p-0"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
+          <Button variant="ghost" size="sm" className="h-10 w-10 rounded-full p-0 md:hidden" onClick={() => setIsMenuOpen(!isMenuOpen)}>
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMenuOpen ? (
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -284,32 +232,21 @@ export default function Header() {
         </div>
       </div>
 
-      {/* 移动端菜单 */}
       {isMenuOpen && (
-        <div className="md:hidden border-t bg-background">
-          {/* 移动端搜索框 */}
+        <div className="border-t border-white/70 bg-background/95 page-enter md:hidden">
           <div className="p-4">
             <div className="relative">
-              <svg 
-                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
+              <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <Input
                 type="search"
-                placeholder="搜索产品..."
+                placeholder={t('header.searchPlaceholder')}
                 className="w-full pl-10"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    const query = (e.target as HTMLInputElement).value.trim()
-                    if (query) {
-                      setIsMenuOpen(false)
-                      saveRecentSearch(query)
-                      window.location.href = `/search?q=${encodeURIComponent(query)}`
-                    }
+                    handleSearchSubmit((e.target as HTMLInputElement).value)
+                    setIsMenuOpen(false)
                   }
                 }}
               />
@@ -317,96 +254,21 @@ export default function Header() {
           </div>
 
           <nav className="flex flex-col px-4 pb-4 space-y-1">
-            <Link 
-              href="/" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              首页
-            </Link>
-            <Link 
-              href="/deals?from=super" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/deals') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <span>🔥</span> 超级特惠
-            </Link>
-            <Link 
-              href="/build-center" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/build-center') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              装机中心
-            </Link>
-            <Link 
-              href="/products" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/products') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              产品分类
-            </Link>
-            <Link 
-              href="/orders" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/orders') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              我的订单
-            </Link>
-            <Link 
-              href="/help" 
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive('/help') ? 'bg-accent font-medium' : 'hover:bg-accent/50'
-              }`}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              帮助中心
-            </Link>
-
-            <div className="pt-4 mt-4 border-t space-y-2">
-              {isAuthHydrated && (
-                <>
-                  {currentUser ? (
-                    <>
-                      <div className="px-3 py-2 text-sm text-muted-foreground">
-                        你好，{currentUser.name}
-                      </div>
-                      <button
-                        onClick={() => {
-                          handleLogout()
-                          setIsMenuOpen(false)
-                        }}
-                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent transition-colors"
-                      >
-                        退出登录
-                      </button>
-                    </>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      <Button variant="outline" asChild className="w-full">
-                        <Link href="/login" onClick={() => setIsMenuOpen(false)}>登录</Link>
-                      </Button>
-                      <Button asChild className="w-full">
-                        <Link href="/register" onClick={() => setIsMenuOpen(false)}>注册</Link>
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            {[...navItems, { href: '/products', label: t('header.products'), match: '/products' }].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center rounded-xl px-3 py-2 text-sm transition-colors ${
+                  isActive(item.match) ? 'bg-accent/85 font-medium' : 'hover:bg-accent/50'
+                }`}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
         </div>
       )}
-
     </header>
   )
 }

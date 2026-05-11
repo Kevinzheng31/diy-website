@@ -35,20 +35,20 @@ export default function BuildConfigurator({
   onContinueAdjust,
   onSelectPlan
 }: BuildConfiguratorProps) {
-  // STEP 1: 确认页面是否存在多个 BuildConfigurator 实例
+  // STEP 1: 纭椤甸潰鏄惁瀛樺湪澶氫釜 BuildConfigurator 瀹炰緥
   useEffect(() => {
     console.log('[DEBUG] BuildConfigurator mounted')
     return () => console.log('[DEBUG] BuildConfigurator unmounted')
   }, [])
 
-  // STEP 2: 确认当前按钮实例是否收到 props
+  // STEP 2: 纭褰撳墠鎸夐挳瀹炰緥鏄惁鏀跺埌 props
   console.log('onContinueAdjust:', onContinueAdjust)
   console.log('onSelectPlan:', onSelectPlan)
 
   const totalPrice = calculateTotalPrice(buildConfig)
   const summaryRef = useRef<HTMLDivElement>(null)
   
-  // 价格动画状态
+  // 浠锋牸鍔ㄧ敾鐘舵€?
   const [displayPrice, setDisplayPrice] = useState(totalPrice)
   const [isAnimating, setIsAnimating] = useState(false)
 
@@ -63,92 +63,92 @@ export default function BuildConfigurator({
     }
   }, [totalPrice, displayPrice])
   
-  // 计算已选配件数量
+  // 璁＄畻宸查€夐厤浠舵暟閲?
   const selectedCount = partTypes.filter(type => buildConfig[type] !== null).length
   const totalCount = partTypes.length
 
-  // 判断兼容性状态
+  // 鍒ゆ柇鍏煎鎬х姸鎬?
   const hasCritical = compatibilityResults.some(r => r.level === 'critical')
   const hasWarning = compatibilityResults.some(r => r.level === 'warning')
 
-  // 判断是否可以购买（至少选择了一个配件）
+  // 鍒ゆ柇鏄惁鍙互璐拱锛堣嚦灏戦€夋嫨浜嗕竴涓厤浠讹級
   const canPurchase = selectedCount > 0
 
-  // 判断配置是否完整
+  // 鍒ゆ柇閰嶇疆鏄惁瀹屾暣
   const isComplete = selectedCount === totalCount
 
   const isReplaceMode = buildMode === 'replace'
 
   return (
     <div id={BUILD_SUMMARY_SECTION_ID} ref={summaryRef}>
-    {/* top-[88px] = header 72px + 16px 呼吸空间，避免与 Header 重叠 */}
-    <Card className="sticky top-[88px] z-10 shadow-md">
-      <CardContent className="p-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          {/* 左侧：价格和状态 */}
+    {/* top-[88px] = header 72px + 16px 鍛煎惛绌洪棿锛岄伩鍏嶄笌 Header 閲嶅彔 */}
+    <Card className="sticky top-[88px] z-10 border-white/70 bg-white/88 shadow-[0_18px_40px_rgba(15,23,42,0.12)] backdrop-blur-sm">
+      <CardContent className="p-5">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          {/* 宸︿晶锛氫环鏍煎拰鐘舵€?*/}
           <div className="flex items-center gap-6">
-            {/* 总价 */}
+            {/* 鎬讳环 */}
             <div>
-              <p className="text-sm text-muted-foreground mb-0.5">预估总价</p>
-              <p className={`text-3xl font-bold tracking-tight transition-all duration-200 ${
+              <p className="text-sm text-muted-foreground mb-0.5">棰勪及鎬讳环</p>
+              <p className={`text-3xl font-bold tracking-tight transition-all duration-300 ${
                 isAnimating ? 'scale-105 text-primary' : ''
               }`}>
                 {formatPriceUSD(displayPrice)}
               </p>
             </div>
 
-            {/* 状态指示器 */}
+            {/* 鐘舵€佹寚绀哄櫒 */}
             <div className="flex flex-col gap-1.5">
               {isReplaceMode && (
                 <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 justify-center">
                   <Settings2 className="h-3 w-3 mr-1" />
-                  替换模式
+                  鏇挎崲妯″紡
                 </Badge>
               )}
-              {/* 配件数量 */}
+              {/* 閰嶄欢鏁伴噺 */}
               <Badge variant="secondary" className="justify-center">
-                已选 {selectedCount}/{totalCount} 件配件
+                宸查€?{selectedCount}/{totalCount} 浠堕厤浠?
               </Badge>
               
-              {/* 兼容性状态 */}
+              {/* 鍏煎鎬х姸鎬?*/}
               {hasCritical ? (
                 <Badge variant="destructive" className="justify-center">
                   <AlertCircle className="h-3 w-3 mr-1" />
-                  存在兼容问题
+                  瀛樺湪鍏煎闂
                 </Badge>
               ) : hasWarning ? (
                 <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 justify-center">
                   <AlertCircle className="h-3 w-3 mr-1" />
-                  需要注意
+                  闇€瑕佹敞鎰?
                 </Badge>
               ) : isComplete ? (
                 <Badge className="bg-green-100 text-green-700 hover:bg-green-100 justify-center">
                   <CheckCircle2 className="h-3 w-3 mr-1" />
-                  配置完整
+                  閰嶇疆瀹屾暣
                 </Badge>
               ) : (
                 <Badge variant="outline" className="justify-center text-muted-foreground">
-                  配置中...
+                  閰嶇疆涓?..
                 </Badge>
               )}
             </div>
           </div>
 
-          {/* 右侧：操作按钮（Replace Mode 与 Edit Mode 完全隔离） */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          {/* 鍙充晶锛氭搷浣滄寜閽紙Replace Mode 涓?Edit Mode 瀹屽叏闅旂锛?*/}
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             {isReplaceMode ? (
               <>
                 <Button
                   size="sm"
                   onClick={() => {
-                    console.log('BUTTON CLICKED: 选择方案')
+                    console.log('BUTTON CLICKED: 閫夋嫨鏂规')
                     onSelectPlan()
                   }}
                   disabled={!canPurchase}
                   className="flex-1 sm:flex-none"
                 >
                   <Check className="h-4 w-4 mr-1.5" />
-                  选择方案
+                  閫夋嫨鏂规
                 </Button>
               </>
             ) : (
@@ -160,19 +160,19 @@ export default function BuildConfigurator({
                   className="flex-1 sm:flex-none"
                 >
                   <Save className="h-4 w-4 mr-1.5" />
-                  保存配置
+                  淇濆瓨閰嶇疆
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    console.log('BUTTON CLICKED: 继续调整')
+                    console.log('BUTTON CLICKED: 缁х画璋冩暣')
                     onContinueAdjust()
                   }}
                   className="flex-1 sm:flex-none"
                 >
                   <Settings2 className="h-4 w-4 mr-1.5" />
-                  继续调整
+                  缁х画璋冩暣
                 </Button>
                 <Button
                   variant="secondary"
@@ -182,7 +182,7 @@ export default function BuildConfigurator({
                   className="flex-1 sm:flex-none"
                 >
                   <ShoppingCart className="h-4 w-4 mr-1.5" />
-                  加入购物车
+                  鍔犲叆璐墿杞?
                 </Button>
                 <Button
                   size="sm"
@@ -191,7 +191,7 @@ export default function BuildConfigurator({
                   className="flex-1 sm:flex-none"
                 >
                   <CreditCard className="h-4 w-4 mr-1.5" />
-                  立即购买
+                  绔嬪嵆璐拱
                 </Button>
               </>
             )}
@@ -202,3 +202,4 @@ export default function BuildConfigurator({
     </div>
   )
 }
+

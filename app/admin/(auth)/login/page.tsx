@@ -1,170 +1,212 @@
-// uses shared form styles
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import { getAdminProfileFlag } from '@/lib/supabase/adminProfile'
 import { FormInput, FormField } from '@/components/admin/Form'
 import BrandLogo from '@/components/BrandLogo'
 
+const REQUEST_TIMEOUT_MS = 15000
+
+function withTimeout<T = any>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out. Please check your network and try again.`))
+    }, REQUEST_TIMEOUT_MS)
+
+    promise
+      .then((value) => {
+        clearTimeout(timer)
+        resolve(value)
+      })
+      .catch((error) => {
+        clearTimeout(timer)
+        reject(error)
+      })
+  })
+}
+
+async function waitForSession(maxAttempts = 6, delayMs = 250) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    if (session?.user) {
+      return session
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs))
+  }
+  return null
+}
+
 export default function AdminLoginPage() {
   const router = useRouter()
+  const [nextPath, setNextPath] = useState('/admin')
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('next')
+    if (!raw || !raw.startsWith('/admin')) {
+      setNextPath('/admin')
+      return
+    }
+    setNextPath(raw)
+  }, [])
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [statusText, setStatusText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [isChecking, setIsChecking] = useState(true)
 
-  // 检查是否已经登录且有权限
   useEffect(() => {
     async function checkExistingSession() {
       try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession()
-        
-        if (sessionError) {
-          console.error('Session error:', sessionError)
-          setIsChecking(false)
+        const {
+          data: { session },
+        } = await withTimeout(supabase.auth.getSession(), 'Session check')
+
+        if (!session?.user) {
           return
         }
 
-        if (session && session.user) {
-          // 已登录，检查是否有管理员权限
-          const userId = session.user.id
-          console.log('Checking existing session for user:', userId)
+        const adminResult = await withTimeout(
+          getAdminProfileFlag(supabase, session.user.id),
+          'Admin profile check'
+        )
 
-          const { data: profile, error: profileError } = await supabase
-            .from('profiles')
-            .select('is_admin')
-            .eq('id', userId)
-            .maybeSingle()
-
-          console.log('Profile query result:', { profile, profileError, userId })
-
-          if (profileError) {
-            console.error('Error fetching profile:', profileError)
-            setIsChecking(false)
-            return
+        if (!adminResult.error && adminResult.isAdmin) {
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('adminVerified', 'true')
+            sessionStorage.setItem('adminVerifiedAt', Date.now().toString())
           }
-
-          if (profile && profile.is_admin === true) {
-            // 已有权限，检查是否有后台会话标记
-            if (typeof window !== 'undefined') {
-              const adminVerified = sessionStorage.getItem('adminVerified')
-              if (adminVerified) {
-                // 已有后台会话标记，直接跳转
-                console.log('Admin session verified, redirecting to /admin')
-                router.push('/admin')
-                return
-              }
-            }
-          } else {
-            console.log('No admin permission. is_admin value:', profile?.is_admin)
-          }
+          router.replace(nextPath)
+          router.refresh()
         }
-      } catch (error) {
-        // 忽略错误，继续显示登录页
-        console.error('Error checking session:', error)
+      } catch (checkError) {
+        console.error('Failed to check existing admin session:', checkError)
       } finally {
         setIsChecking(false)
       }
     }
 
     checkExistingSession()
-  }, [router])
+  }, [nextPath, router])
 
-  // 如果正在检查，显示加载状态
-  if (isChecking) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">检查登录状态...</p>
-        </div>
-      </div>
-    )
-  }
-
-  // 处理登录
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isLoading) return
+
     setError('')
+    setStatusText('Submitting credentials...')
     setIsLoading(true)
 
     try {
-      // 使用 Supabase Auth 登录
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: password,
-      })
-
-      if (authError) {
-        setError(authError.message || '登录失败，请检查邮箱和密码')
-        setIsLoading(false)
+      const normalizedEmail = email.trim()
+      if (!normalizedEmail || !password) {
+        setError('Please enter email and password.')
         return
       }
 
-      if (!data.user) {
-        setError('登录失败，请重试')
-        setIsLoading(false)
-        return
-      }
+      const { data, error: authError } = await withTimeout(
+        supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        }),
+        'Sign in'
+      )
 
-      // 登录成功，检查管理员权限
-      const userId = data.user.id
-      console.log('Login successful, checking admin permission for user:', userId)
-
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', userId)
-        .maybeSingle()
-
-      console.log('Profile query result after login:', { profile, profileError, userId })
-
-      if (profileError) {
-        console.error('Error fetching profile after login:', profileError)
-        setError(`无法验证管理员权限: ${profileError.message || '请稍后重试'}`)
-        setIsLoading(false)
-        return
-      }
-
-      if (!profile) {
-        console.log('Profile not found for user:', userId)
-        setError('未找到用户资料，请联系管理员')
-        setIsLoading(false)
-        await supabase.auth.signOut()
-        return
-      }
-
-      if (profile.is_admin === true) {
-        // NEW: sessionStorage 后台会话保护 - 设置后台会话标记和时间戳
-        // 当标签页关闭时，sessionStorage 会自动清空，再次访问后台需要重新验证
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('adminVerified', 'true')
-          sessionStorage.setItem('adminVerifiedAt', Date.now().toString())
-          console.log('Admin session verified, sessionStorage set')
+      if (authError || !data.user) {
+        const message = authError?.message?.toLowerCase() || ''
+        if (message.includes('invalid login credentials')) {
+          setError('Invalid email or password.')
+        } else if (message.includes('email not confirmed')) {
+          setError('Email is not confirmed yet.')
+        } else {
+          setError(authError?.message || 'Login failed.')
         }
-        // 有管理员权限，跳转到后台首页
-        console.log('Admin permission granted, redirecting to /admin')
-        router.push('/admin')
-      } else {
-        // 没有管理员权限
-        console.log('Admin permission denied. is_admin value:', profile.is_admin)
-        setError('您没有访问后台管理系统的权限')
-        setIsLoading(false)
-        // 登出用户
-        await supabase.auth.signOut()
+        setStatusText('')
+        return
       }
-    } catch (err: any) {
-      setError(err.message || '登录失败，请重试')
+
+      setStatusText('Establishing session...')
+      const establishedSession = data.session ?? (await withTimeout(waitForSession(), 'Session establish'))
+      if (!establishedSession?.user) {
+        setError('Login succeeded but session was not established. Please try again.')
+        setStatusText('')
+        return
+      }
+
+      setStatusText('Verifying admin permission...')
+      const adminResult = await withTimeout(
+        getAdminProfileFlag(supabase, establishedSession.user.id),
+        'Admin profile query'
+      )
+
+      if (adminResult.error) {
+        setError(`Cannot verify admin permission: ${adminResult.error.message}`)
+        setStatusText('')
+        await supabase.auth.signOut()
+        return
+      }
+
+      if (!adminResult.profileExists) {
+        setError('Profile not found. Please contact support.')
+        setStatusText('')
+        await supabase.auth.signOut()
+        return
+      }
+
+      if (!adminResult.isAdmin) {
+        setError('This account is not an admin account.')
+        setStatusText('')
+        await supabase.auth.signOut()
+        return
+      }
+
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('adminVerified', 'true')
+        sessionStorage.setItem('adminVerifiedAt', Date.now().toString())
+      }
+
+      setStatusText('Login successful. Redirecting...')
+      router.replace(nextPath)
+      router.refresh()
+
+      if (typeof window !== 'undefined') {
+        setTimeout(() => {
+          if (window.location.pathname.startsWith('/admin/login')) {
+            window.location.assign(nextPath)
+          }
+        }, 800)
+      }
+    } catch (submitError: any) {
+      setError(submitError?.message || 'Unexpected error occurred during login.')
+      setStatusText('')
     } finally {
       setIsLoading(false)
     }
   }
 
-  // 验证表单
-  const isFormValid = email.trim() !== '' && password.length >= 6
+  const isFormValid = email.trim() !== '' && password !== ''
+
+  if (isChecking) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Checking existing session...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
@@ -175,19 +217,24 @@ export default function AdminLoginPage() {
               <BrandLogo variant="full" />
             </Link>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">后台登录</h1>
-          <p className="text-gray-600 text-center mb-6">管理员登录入口</p>
 
-          {/* 错误提示 */}
+          <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">Admin Login</h1>
+          <p className="text-gray-600 text-center mb-6">Sign in to access admin dashboard.</p>
+
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-sm text-red-600">{error}</p>
             </div>
           )}
 
+          {!error && statusText && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-sm text-blue-700">{statusText}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* 邮箱 */}
-            <FormField label="邮箱" required>
+            <FormField label="Email" required>
               <FormInput
                 type="email"
                 value={email}
@@ -195,13 +242,13 @@ export default function AdminLoginPage() {
                   setEmail(e.target.value)
                   setError('')
                 }}
-                placeholder="请输入邮箱"
+                placeholder="Enter your email"
                 required
+                autoComplete="email"
               />
             </FormField>
 
-            {/* 密码 */}
-            <FormField label="密码" required>
+            <FormField label="Password" required>
               <FormInput
                 type="password"
                 value={password}
@@ -209,13 +256,12 @@ export default function AdminLoginPage() {
                   setPassword(e.target.value)
                   setError('')
                 }}
-                placeholder="请输入密码（至少6位）"
+                placeholder="Enter your password"
                 required
-                minLength={6}
+                autoComplete="current-password"
               />
             </FormField>
 
-            {/* 登录按钮 */}
             <button
               type="submit"
               disabled={!isFormValid || isLoading}
@@ -225,14 +271,13 @@ export default function AdminLoginPage() {
                   : 'bg-gray-300 text-gray-500 cursor-not-allowed'
               }`}
             >
-              {isLoading ? '登录中...' : '登录'}
+              {isLoading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
 
-          {/* 返回首页链接 */}
           <div className="mt-6 text-center">
             <Link href="/" className="text-blue-600 hover:text-blue-700 font-semibold">
-              返回首页
+              Back to Home
             </Link>
           </div>
         </div>
@@ -240,4 +285,3 @@ export default function AdminLoginPage() {
     </div>
   )
 }
-

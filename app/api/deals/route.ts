@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getDerivedStatus } from '@/utils/productAvailability'
+import { resolveLanguageWithSettings } from '@/utils/i18n/language'
+import { getLocalizedText } from '@/utils/i18n/common'
 
 // MVP 稳定性修复：禁用缓存，确保管理员修改状态后前端立即生效
 export const revalidate = 0
@@ -13,6 +15,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
   try {
+    const { language, settings } = await resolveLanguageWithSettings(request)
     const supabaseAnonKey =
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       process.env.SUPABASE_ANON_KEY
@@ -109,9 +112,19 @@ export async function GET(request: NextRequest) {
         stock: Number(item.stock) || 0,
       })
       
+      const localizedTitle = getLocalizedText({
+        language,
+        fallbackLanguage: settings.fallback_language,
+        value: item.title,
+        valueZh: item.title_zh,
+        valueEn: item.title_en,
+        translations: item.translations?.title,
+        defaultValue: item.title || '',
+      })
+
       return {
         id: item.id,
-        title: item.title,
+        title: localizedTitle,
         deal_type: item.deal_type,
         cover_image: item.cover_image,
         original_price: Number(item.original_price),

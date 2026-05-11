@@ -93,13 +93,13 @@ export default function FilterDrawer({
     <>
       {/* 遮罩层 */}
       <div
-        className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
+        className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] transition-opacity"
         onClick={handleCancel}
       />
 
       {/* Desktop: 右侧 Drawer */}
-      <div className="hidden lg:block fixed right-0 top-0 bottom-0 w-96 bg-white shadow-xl z-50 overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm">
+      <div className="fixed right-0 top-0 bottom-0 z-50 hidden w-96 overflow-y-auto border-l border-white/70 bg-white/92 shadow-[0_22px_50px_rgba(15,23,42,0.2)] backdrop-blur-sm lg:block">
+        <div className="sticky top-0 flex items-center justify-between border-b border-border/70 bg-white/90 px-6 py-4 shadow-sm">
           <h2 className="text-xl font-semibold text-gray-900">高级筛选</h2>
           <button
             onClick={handleCancel}
@@ -111,7 +111,7 @@ export default function FilterDrawer({
           </button>
         </div>
 
-        <div className="p-6 bg-gray-50 overflow-y-auto">
+        <div className="overflow-y-auto bg-muted/20 p-6">
           <FilterPanel
             availableCategories={availableCategories}
             availableBrands={availableBrands}
@@ -125,7 +125,7 @@ export default function FilterDrawer({
         </div>
 
         {/* 底部按钮 */}
-        <div className="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 flex gap-3 shadow-lg">
+        <div className="sticky bottom-0 flex gap-3 border-t border-border/70 bg-white/90 px-6 py-4 shadow-[0_-8px_20px_rgba(15,23,42,0.05)]">
           <button
             onClick={handleClearAll}
             className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
@@ -145,8 +145,8 @@ export default function FilterDrawer({
       </div>
 
       {/* Mobile: 底部 Sheet */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-lg shadow-xl z-50 max-h-[85vh] overflow-y-auto flex flex-col">
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
+      <div className="fixed bottom-0 left-0 right-0 z-50 flex max-h-[85vh] flex-col overflow-y-auto rounded-t-[1.25rem] border-t border-white/70 bg-white/95 shadow-[0_-20px_44px_rgba(15,23,42,0.2)] lg:hidden">
+        <div className="sticky top-0 flex items-center justify-between border-b border-border/70 bg-white/92 px-4 py-3 shadow-sm">
           <h3 className="text-lg font-semibold text-gray-900">高级筛选</h3>
           <button
             onClick={handleCancel}
@@ -158,7 +158,7 @@ export default function FilterDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
+        <div className="flex-1 overflow-y-auto bg-muted/20 p-4">
           <FilterPanel
             availableCategories={availableCategories}
             availableBrands={availableBrands}
@@ -172,7 +172,7 @@ export default function FilterDrawer({
         </div>
 
         {/* 底部按钮 */}
-        <div className="sticky bottom-0 bg-white border-t border-gray-200 px-4 py-3 flex gap-3 shadow-lg">
+        <div className="sticky bottom-0 flex gap-3 border-t border-border/70 bg-white/92 px-4 py-3 shadow-[0_-8px_20px_rgba(15,23,42,0.05)]">
           <button
             onClick={handleClearAll}
             className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"

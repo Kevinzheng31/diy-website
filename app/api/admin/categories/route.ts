@@ -1,132 +1,200 @@
-/**
- * 管理员 API: 分类管理
- * GET /api/admin/categories?domain= - 获取指定 domain 的分类树
- */
+﻿import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { successResponse, errorResponse, isValidDomain } from '@/lib/specsValidator'
+import { buildBilingualText } from '@/utils/i18n/autoTranslate'
 
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { verifyAdminUser } from '@/lib/supabase/adminAuth';
-import { successResponse, errorResponse, isValidDomain } from '@/lib/specsValidator';
+type CategoryPayload = {
+  id?: string
+  name?: string
+  name_en?: string
+  slug?: string
+  domain?: string
+  sort_order?: number
+  image_url?: string | null
+  icon_url?: string | null
+  is_active?: boolean
+}
 
-// 创建 Supabase Service Role 客户端
 function createServiceClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error('Missing Supabase service credentials')
+  }
+
   return createClient(supabaseUrl, supabaseServiceKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
 }
 
-// 分类类型
-interface Category {
-  id: string;
-  name: string;
-  slug: string;
-  domain: string;
-  parent_id: string | null;
-  sort_order: number;
-  is_active: boolean;
-  created_at: string;
-  children?: Category[];
-}
-
-// 构建分类树
-function buildCategoryTree(categories: Category[]): Category[] {
-  const categoryMap = new Map<string, Category>();
-  const roots: Category[] = [];
-
-  // 第一遍：创建所有分类的映射
-  for (const cat of categories) {
-    categoryMap.set(cat.id, { ...cat, children: [] });
+async function verifyAdmin(request: NextRequest) {
+  const adminResult = await verifyAdminUser(request)
+  if (!adminResult || !adminResult.isAdmin) {
+    return NextResponse.json(errorResponse('UNAUTHORIZED', '需要管理员权限'), { status: 401 })
   }
-
-  // 第二遍：构建树结构
-  for (const cat of categories) {
-    const node = categoryMap.get(cat.id)!;
-    if (cat.parent_id && categoryMap.has(cat.parent_id)) {
-      const parent = categoryMap.get(cat.parent_id)!;
-      parent.children = parent.children || [];
-      parent.children.push(node);
-    } else {
-      roots.push(node);
-    }
-  }
-
-  // 按 sort_order 排序
-  const sortCategories = (cats: Category[]) => {
-    cats.sort((a, b) => a.sort_order - b.sort_order);
-    for (const cat of cats) {
-      if (cat.children && cat.children.length > 0) {
-        sortCategories(cat.children);
-      }
-    }
-  };
-  sortCategories(roots);
-
-  return roots;
+  return null
 }
 
 export async function GET(request: NextRequest) {
   try {
-    // 验证管理员身份
-    const adminResult = await verifyAdminUser(request);
-    if (!adminResult || !adminResult.isAdmin) {
-      return NextResponse.json(
-        errorResponse('UNAUTHORIZED', '需要管理员权限'),
-        { status: 401 }
-      );
-    }
+    const denied = await verifyAdmin(request)
+    if (denied) return denied
 
-    const supabase = createServiceClient();
-    
-    // 获取查询参数
-    const { searchParams } = new URL(request.url);
-    const domain = searchParams.get('domain');
-    const activeOnly = searchParams.get('active_only') !== 'false';
-    const flat = searchParams.get('flat') === 'true'; // 是否返回扁平列表
+    const supabase = createServiceClient()
+    const { searchParams } = new URL(request.url)
+    const domain = searchParams.get('domain')
+    const activeOnly = searchParams.get('active_only') !== 'false'
 
-    // 构建查询
     let query = supabase
       .from('categories')
       .select('*')
       .order('domain')
-      .order('sort_order');
+      .order('sort_order')
 
-    // domain 过滤
-    if (domain) {
-      if (!isValidDomain(domain)) {
-        return NextResponse.json(
-          errorResponse('VALIDATION_ERROR', `无效的 domain: ${domain}，必须是 parts/builds/peripherals`),
-          { status: 400 }
-        );
-      }
-      query = query.eq('domain', domain);
+    if (domain && isValidDomain(domain)) {
+      query = query.eq('domain', domain)
     }
 
-    // 是否只返回启用的分类
     if (activeOnly) {
-      query = query.eq('is_active', true);
+      query = query.eq('is_active', true)
     }
 
-    const { data, error } = await query;
+    const { data, error } = await query
 
     if (error) {
-      console.error('获取分类失败:', error);
-      return NextResponse.json(
-        errorResponse('DB_ERROR', '获取分类失败'),
-        { status: 500 }
-      );
+      return NextResponse.json(errorResponse('DB_ERROR', '获取分类失败'), { status: 500 })
     }
 
-    // 返回扁平列表或树结构
-    const result = flat ? (data || []) : buildCategoryTree(data || []);
-    
-    return NextResponse.json(successResponse(result));
-  } catch (error) {
-    console.error('categories API 错误:', error);
-    return NextResponse.json(
-      errorResponse('SERVER_ERROR', '服务器内部错误'),
-      { status: 500 }
-    );
+    return NextResponse.json(successResponse(data || []))
+  } catch (error: any) {
+    return NextResponse.json(errorResponse('SERVER_ERROR', error?.message || '服务器内部错误'), { status: 500 })
   }
 }
+
+export async function POST(request: NextRequest) {
+  try {
+    const denied = await verifyAdmin(request)
+    if (denied) return denied
+
+    const body: CategoryPayload = await request.json()
+    if (!body.name?.trim() || !body.slug?.trim()) {
+      return NextResponse.json(errorResponse('VALIDATION_ERROR', 'name 和 slug 为必填项'), { status: 400 })
+    }
+
+    const bilingual = await buildBilingualText({
+      zhText: body.name,
+      manualEnText: body.name_en,
+    })
+
+    const payload = {
+      name: bilingual.zhText,
+      name_zh: bilingual.zhText,
+      name_en: bilingual.enText,
+      name_en_manual: bilingual.enManual,
+      slug: body.slug.trim().toLowerCase(),
+      domain: body.domain || 'part',
+      sort_order: Number.isFinite(body.sort_order as number) ? Number(body.sort_order) : 0,
+      image_url: body.image_url || null,
+      icon_url: body.icon_url || null,
+      is_active: body.is_active !== false,
+    }
+
+    const supabase = createServiceClient()
+    const { data, error } = await supabase.from('categories').insert(payload).select().single()
+
+    if (error) {
+      return NextResponse.json(errorResponse('DB_ERROR', error.message), { status: 500 })
+    }
+
+    return NextResponse.json(successResponse(data), { status: 201 })
+  } catch (error: any) {
+    return NextResponse.json(errorResponse('SERVER_ERROR', error?.message || '服务器内部错误'), { status: 500 })
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const denied = await verifyAdmin(request)
+    if (denied) return denied
+
+    const body: CategoryPayload = await request.json()
+    if (!body.id) {
+      return NextResponse.json(errorResponse('VALIDATION_ERROR', 'id 为必填项'), { status: 400 })
+    }
+
+    const supabase = createServiceClient()
+
+    const { data: current } = await supabase
+      .from('categories')
+      .select('name, name_en, name_en_manual')
+      .eq('id', body.id)
+      .maybeSingle()
+
+    const updateData: Record<string, any> = {}
+
+    if (typeof body.name === 'string') {
+      const bilingual = await buildBilingualText({
+        zhText: body.name,
+        manualEnText: body.name_en,
+      })
+
+      updateData.name = bilingual.zhText
+      updateData.name_zh = bilingual.zhText
+      if (body.name_en || !current?.name_en_manual) {
+        updateData.name_en = bilingual.enText
+        updateData.name_en_manual = bilingual.enManual
+      }
+    } else if (typeof body.name_en === 'string' && body.name_en.trim()) {
+      updateData.name_en = body.name_en.trim()
+      updateData.name_en_manual = true
+    }
+
+    if (typeof body.slug === 'string') updateData.slug = body.slug.trim().toLowerCase()
+    if (typeof body.domain === 'string') updateData.domain = body.domain
+    if (typeof body.sort_order === 'number') updateData.sort_order = body.sort_order
+    if (body.image_url !== undefined) updateData.image_url = body.image_url || null
+    if (body.icon_url !== undefined) updateData.icon_url = body.icon_url || null
+    if (typeof body.is_active === 'boolean') updateData.is_active = body.is_active
+
+    const { data, error } = await supabase
+      .from('categories')
+      .update(updateData)
+      .eq('id', body.id)
+      .select()
+      .single()
+
+    if (error) {
+      return NextResponse.json(errorResponse('DB_ERROR', error.message), { status: 500 })
+    }
+
+    return NextResponse.json(successResponse(data))
+  } catch (error: any) {
+    return NextResponse.json(errorResponse('SERVER_ERROR', error?.message || '服务器内部错误'), { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const denied = await verifyAdmin(request)
+    if (denied) return denied
+
+    const body: CategoryPayload = await request.json()
+    if (!body.id) {
+      return NextResponse.json(errorResponse('VALIDATION_ERROR', 'id 为必填项'), { status: 400 })
+    }
+
+    const supabase = createServiceClient()
+    const { error } = await supabase.from('categories').delete().eq('id', body.id)
+
+    if (error) {
+      return NextResponse.json(errorResponse('DB_ERROR', error.message), { status: 500 })
+    }
+
+    return NextResponse.json(successResponse({ deleted: true }))
+  } catch (error: any) {
+    return NextResponse.json(errorResponse('SERVER_ERROR', error?.message || '服务器内部错误'), { status: 500 })
+  }
+}
+

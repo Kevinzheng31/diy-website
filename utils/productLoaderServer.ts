@@ -1,5 +1,5 @@
-// 服务端产品加载工具函数
-// 用于 Next.js 服务端组件中加载产品
+﻿// 鏈嶅姟绔骇鍝佸姞杞藉伐鍏峰嚱鏁?
+// 鐢ㄤ簬 Next.js 鏈嶅姟绔粍浠朵腑鍔犺浇浜у搧
 
 import { transformProduct, NormalizedProduct, SupabaseProduct, ProductCondition, ActiveDailyDeal } from '@/types/product'
 import { getProductById, type Product as MockProduct } from '@/data/products'
@@ -7,21 +7,21 @@ import { normalizeMockProduct } from '@/types/product'
 import { supabaseServer } from '@/lib/supabaseServer'
 import { getDerivedStatus } from '@/utils/productAvailability'
 
-/** 商品详情页返回：基础商品 + 当日有效今日特价（若有） */
+/** 鍟嗗搧璇︽儏椤佃繑鍥烇細鍩虹鍟嗗搧 + 褰撴棩鏈夋晥浠婃棩鐗逛环锛堣嫢鏈夛級 */
 export interface ProductWithActiveDeal {
   product: NormalizedProduct | null
   activeDeal: ActiveDailyDeal | null
 }
 
 /**
- * 从数据库加载单个产品（服务端）
- * @param id 产品ID（字符串或数字，支持 UUID）
- * @returns 规范化后的产品数据，如果不存在返回 null
+ * 浠庢暟鎹簱鍔犺浇鍗曚釜浜у搧锛堟湇鍔＄锛?
+ * @param id 浜у搧ID锛堝瓧绗︿覆鎴栨暟瀛楋紝鏀寔 UUID锛?
+ * @returns 瑙勮寖鍖栧悗鐨勪骇鍝佹暟鎹紝濡傛灉涓嶅瓨鍦ㄨ繑鍥?null
  */
 export async function loadProductFromDatabaseServer(id: string | number): Promise<NormalizedProduct | null> {
   try {
-    // 使用与 /api/products 路由一致的查询语法
-    // category:categories!category_id 返回单个对象（而不是数组）
+    // 浣跨敤涓?/api/products 璺敱涓€鑷寸殑鏌ヨ璇硶
+    // category:categories!category_id 杩斿洖鍗曚釜瀵硅薄锛堣€屼笉鏄暟缁勶級
     const { data, error } = await supabaseServer
       .from('products')
       .select(`
@@ -37,65 +37,66 @@ export async function loadProductFromDatabaseServer(id: string | number): Promis
         scheduled_at,
         image_url,
         main_image_url,
+        images,
         gallery,
         specs,
         created_at,
         domain,
-        category:categories!category_id (
+        category:categories!products_category_id_fkey (
           id,
           name,
           slug,
           domain
         )
       `)
-      .eq('id', id)  // Supabase 会自动处理字符串和数字类型
+      .eq('id', id)  // Supabase 浼氳嚜鍔ㄥ鐞嗗瓧绗︿覆鍜屾暟瀛楃被鍨?
       .maybeSingle()
 
     if (error) {
-      console.error('[productLoaderServer] 查询错误:', error)
+      console.error('[productLoaderServer] 鏌ヨ閿欒:', error)
       return null
     }
     
     if (!data) {
-      console.log('[productLoaderServer] 未找到商品:', id)
+      console.log('[productLoaderServer] 鏈壘鍒板晢鍝?', id)
       return null
     }
 
-    // 处理分类：Supabase 使用 category:categories!category_id 语法时
-    // 返回的是单个对象 { id, name, slug }，而不是数组
+    // 澶勭悊鍒嗙被锛歋upabase 浣跨敤 category:categories!category_id 璇硶鏃?
+    // 杩斿洖鐨勬槸鍗曚釜瀵硅薄 { id, name, slug }锛岃€屼笉鏄暟缁?
     const processedData: SupabaseProduct = {
       ...data,
-      // 如果 category 是对象且有 name，提取分类名称
+      // 濡傛灉 category 鏄璞′笖鏈?name锛屾彁鍙栧垎绫诲悕绉?
       category: data.category && typeof data.category === 'object' && 'name' in data.category
         ? (data.category as { name: string }).name
         : null,
       category_slug: data.category && typeof data.category === 'object' && 'slug' in data.category
         ? (data.category as { slug: string }).slug
         : null,
-      // 确保 specs 是对象类型
+      // 纭繚 specs 鏄璞＄被鍨?
       specs: data.specs && typeof data.specs === 'object' ? data.specs : null
     }
 
     const normalized = transformProduct(processedData)
-    // 商品详情页需用 products.stock/is_active 算可售状态，与首页今日特价一致
+    // 鍟嗗搧璇︽儏椤甸渶鐢?products.stock/is_active 绠楀彲鍞姸鎬侊紝涓庨椤典粖鏃ョ壒浠蜂竴鑷?
     normalized.derived_status = getDerivedStatus({
       is_active: processedData.is_active,
       stock: processedData.stock ?? 0,
     })
     return normalized
   } catch (error) {
-    console.error('[productLoaderServer] 加载商品失败:', error)
+    console.error('[productLoaderServer] 鍔犺浇鍟嗗搧澶辫触:', error)
     return null
   }
 }
 
 /**
- * 从 mock 数据加载单个产品（服务端）
- * @param id 产品ID（字符串或数字，如果是字符串会尝试转换为数字）
- * @returns 规范化后的产品数据，如果不存在返回 null
+ * 浠?mock 鏁版嵁鍔犺浇鍗曚釜浜у搧锛堟湇鍔＄锛?
+ * @param id 浜у搧ID锛堝瓧绗︿覆鎴栨暟瀛楋紝濡傛灉鏄瓧绗︿覆浼氬皾璇曡浆鎹负鏁板瓧锛?
+ * @returns 瑙勮寖鍖栧悗鐨勪骇鍝佹暟鎹紝濡傛灉涓嶅瓨鍦ㄨ繑鍥?null
  */
 export function loadProductFromMockServer(id: string | number): NormalizedProduct | null {
-  // Mock 数据使用数字 ID，如果是字符串尝试转换
+  // Mock 鏁版嵁浣跨敤鏁板瓧 ID锛屽鏋滄槸瀛楃涓插皾璇曡浆鎹?
   const numericId = typeof id === 'string' ? parseInt(id, 10) : id
   if (isNaN(numericId as number)) {
     return null
@@ -109,9 +110,9 @@ export function loadProductFromMockServer(id: string | number): NormalizedProduc
 }
 
 /**
- * 从 super_deal_products 表加载商品（服务端）
- * @param id 产品ID
- * @returns 规范化后的产品数据，如果不存在返回 null
+ * 浠?super_deal_products 琛ㄥ姞杞藉晢鍝侊紙鏈嶅姟绔級
+ * @param id 浜у搧ID
+ * @returns 瑙勮寖鍖栧悗鐨勪骇鍝佹暟鎹紝濡傛灉涓嶅瓨鍦ㄨ繑鍥?null
  */
 export async function loadSuperDealProductServer(id: string | number): Promise<NormalizedProduct | null> {
   try {
@@ -136,7 +137,7 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
       .maybeSingle()
 
     if (error) {
-      console.error('[productLoaderServer] super_deal 查询错误:', error)
+      console.error('[productLoaderServer] super_deal 鏌ヨ閿欒:', error)
       return null
     }
 
@@ -144,14 +145,14 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
       return null
     }
 
-    // 计算当前价格
+    // 璁＄畻褰撳墠浠锋牸
     let currentPrice = data.deal_price
     if (!currentPrice && data.discount_percent && data.original_price) {
       currentPrice = data.original_price * (1 - data.discount_percent / 100)
     }
     currentPrice = currentPrice || data.original_price || 0
 
-    // 处理图片
+    // 澶勭悊鍥剧墖
     const mainImage = data.cover_image || '/images/placeholder.png'
     let images: string[] = []
     if (data.gallery && Array.isArray(data.gallery) && data.gallery.length > 0) {
@@ -163,7 +164,7 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
       images = [mainImage]
     }
 
-    // 映射 deal_type 到 condition
+    // 鏄犲皠 deal_type 鍒?condition
     const mapDealTypeToCondition = (dealType: string | null): ProductCondition => {
       switch (dealType) {
         case 'used': return 'used'
@@ -186,7 +187,7 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
       stock: data.stock || 0,
     })
 
-    // 处理规格
+    // 澶勭悊瑙勬牸
     let specs: { [key: string]: string } = {}
     if (data.specs && typeof data.specs === 'object') {
       Object.entries(data.specs as object).forEach(([key, value]) => {
@@ -197,7 +198,7 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
     }
     specs['Condition'] = conditionLabel
 
-    // 处理特性
+    // 澶勭悊鐗规€?
     const features: string[] = []
     if (data.description) {
       const lines = data.description.split(/[\n\r]+/).filter((line: string) => line.trim().length > 0)
@@ -240,14 +241,14 @@ export async function loadSuperDealProductServer(id: string | number): Promise<N
       relatedProducts: [],
     }
   } catch (error) {
-    console.error('[productLoaderServer] 加载 super_deal 商品失败:', error)
+    console.error('[productLoaderServer] 鍔犺浇 super_deal 鍟嗗搧澶辫触:', error)
     return null
   }
 }
 
 /**
- * 查询指定商品在当日有效的今日特价（用于详情页覆盖展示）
- * 条件：is_active=true, start_at<=now, (end_at IS NULL OR end_at>=now), product_id=id
+ * 鏌ヨ鎸囧畾鍟嗗搧鍦ㄥ綋鏃ユ湁鏁堢殑浠婃棩鐗逛环锛堢敤浜庤鎯呴〉瑕嗙洊灞曠ず锛?
+ * 鏉′欢锛歩s_active=true, start_at<=now, (end_at IS NULL OR end_at>=now), product_id=id
  */
 export async function getActiveDailyDealForProduct(
   productId: string | number
@@ -282,10 +283,10 @@ export async function getActiveDailyDealForProduct(
 }
 
 /**
- * 加载单个产品，并附带当日有效今日特价（若有）
- * 供商品详情页使用：当 activeDeal 存在时，展示价/折扣以 daily_deals 为准，库存以 products.stock 为准。
- * @param id 产品ID（字符串或数字，支持 UUID）
- * @returns { product, activeDeal }，若商品不存在则 product 为 null
+ * 鍔犺浇鍗曚釜浜у搧锛屽苟闄勫甫褰撴棩鏈夋晥浠婃棩鐗逛环锛堣嫢鏈夛級
+ * 渚涘晢鍝佽鎯呴〉浣跨敤锛氬綋 activeDeal 瀛樺湪鏃讹紝灞曠ず浠?鎶樻墸浠?daily_deals 涓哄噯锛屽簱瀛樹互 products.stock 涓哄噯銆?
+ * @param id 浜у搧ID锛堝瓧绗︿覆鎴栨暟瀛楋紝鏀寔 UUID锛?
+ * @returns { product, activeDeal }锛岃嫢鍟嗗搧涓嶅瓨鍦ㄥ垯 product 涓?null
  */
 export async function loadProductWithActiveDeal(id: string | number): Promise<ProductWithActiveDeal> {
   const dbProduct = await loadProductFromDatabaseServer(id)
@@ -309,12 +310,13 @@ export async function loadProductWithActiveDeal(id: string | number): Promise<Pr
 }
 
 /**
- * 加载单个产品（优先从数据库，如果数据库没有则从 mock 数据）
- * 同时支持 products 表和 super_deal_products 表
- * @param id 产品ID（字符串或数字，支持 UUID）
- * @returns 规范化后的产品数据，如果不存在返回 null
+ * 鍔犺浇鍗曚釜浜у搧锛堜紭鍏堜粠鏁版嵁搴擄紝濡傛灉鏁版嵁搴撴病鏈夊垯浠?mock 鏁版嵁锛?
+ * 鍚屾椂鏀寔 products 琛ㄥ拰 super_deal_products 琛?
+ * @param id 浜у搧ID锛堝瓧绗︿覆鎴栨暟瀛楋紝鏀寔 UUID锛?
+ * @returns 瑙勮寖鍖栧悗鐨勪骇鍝佹暟鎹紝濡傛灉涓嶅瓨鍦ㄨ繑鍥?null
  */
 export async function loadProductServer(id: string | number): Promise<NormalizedProduct | null> {
   const { product } = await loadProductWithActiveDeal(id)
   return product ?? null
 }
+

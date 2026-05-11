@@ -2,6 +2,8 @@
 
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { withLanguageQuery } from '@/utils/i18n/common'
 
 interface SearchSuggestionsProps {
   isOpen: boolean
@@ -78,6 +80,7 @@ export default function SearchSuggestions({
   onClose,
   onSelectSuggestion,
 }: SearchSuggestionsProps) {
+  const { language } = useI18n()
   const panelRef = useRef<HTMLDivElement>(null)
   const [recommendedKeywords, setRecommendedKeywords] = useState<string[]>([])
   const [recentSearches, setRecentSearches] = useState<string[]>([])
@@ -87,7 +90,7 @@ export default function SearchSuggestions({
   const loadRecommendedKeywords = useCallback(async () => {
     setIsLoading(true)
     try {
-      const response = await fetch('/api/products?limit=50', { cache: 'no-store' })
+      const response = await fetch(withLanguageQuery('/api/products?limit=50', language), { cache: 'no-store' })
       const result = await response.json()
       
       if (result.data && Array.isArray(result.data)) {
@@ -107,7 +110,7 @@ export default function SearchSuggestions({
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [language])
 
   // 加载最近搜索
   const loadRecentSearches = useCallback(() => {

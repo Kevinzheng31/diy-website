@@ -13,6 +13,16 @@ export function getProductImage(product: SupabaseProduct | null | undefined): st
   if (!product) return PLACEHOLDER_IMAGE
   if (product.main_image_url && product.main_image_url.trim() !== '') return product.main_image_url
   if (product.image_url && product.image_url.trim() !== '') return product.image_url
+  if (Array.isArray((product as any).images)) {
+    const firstImage = (product as any).images.find(
+      (item: any) => item && typeof item.url === 'string' && item.url.trim() !== ''
+    )
+    if (firstImage?.url) return firstImage.url
+  }
+  if (Array.isArray(product.gallery) && product.gallery.length > 0) {
+    const firstGallery = product.gallery.find((url) => typeof url === 'string' && url.trim() !== '')
+    if (firstGallery) return firstGallery
+  }
   if (product.image && product.image.trim() !== '') return product.image
   return PLACEHOLDER_IMAGE
 }

@@ -16,7 +16,7 @@ const LOGO_SRC: Record<BrandLogoVariant, string> = {
 const PRESETS: Record<BrandLogoVariant, { width: number; height: number }> = {
   icon: { width: 40, height: 24 },
   /** Header：稳定电商高度，不撑高导航 */
-  header: { width: 220, height: 44 },
+  header: { width: 184, height: 36 },
   /** Footer：品牌露出 */
   footer: { width: 180, height: 36 },
   /** 完整展示（PWA/营销/启动页） */

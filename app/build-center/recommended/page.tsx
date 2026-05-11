@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { formatPriceUSD } from '@/utils/price'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import { Cpu, MonitorSpeaker, HardDrive, Zap, ArrowRight, Loader2 } from 'lucide-react'
 
 // 装机方案数据类型
@@ -17,6 +19,8 @@ interface PcBuild {
   description: string | null
   cover_image: string | null
   price: number
+  price_current?: number | null
+  price_original?: number | null
   order_index: number
   spec: Record<string, string> | null
 }
@@ -30,9 +34,16 @@ const SPEC_LABELS: Record<string, { label: string; icon: React.ReactNode }> = {
 }
 
 export default function RecommendedBuildsPage() {
+  const { language } = useI18n()
   const [builds, setBuilds] = useState<PcBuild[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const getDisplayPrice = (build: PcBuild) => {
+    const current = build.price_current ?? build.price ?? 0
+    const original = build.price_original ?? current
+    return { current, original, discounted: original > current }
+  }
 
   // 从数据库加载装机方案
   useEffect(() => {
@@ -41,7 +52,7 @@ export default function RecommendedBuildsPage() {
         setLoading(true)
         setError(null)
 
-        const response = await fetch('/api/home/recommend-builds', {
+        const response = await fetch(withLanguageQuery('/api/home/recommend-builds', language), {
           cache: 'no-store',
         })
         const result = await response.json()
@@ -60,7 +71,7 @@ export default function RecommendedBuildsPage() {
     }
 
     loadBuilds()
-  }, [])
+  }, [language])
 
   // 加载中
   if (loading) {
@@ -139,11 +150,17 @@ export default function RecommendedBuildsPage() {
 
               <CardContent className="flex-1 space-y-4">
                 {/* 价格 */}
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-primary">
-                    {formatPriceUSD(build.price)}
-                  </span>
-                </div>
+                {(() => {
+                  const { current, original, discounted } = getDisplayPrice(build)
+                  return (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-primary">{formatPriceUSD(current)}</span>
+                      {discounted ? (
+                        <span className="text-sm text-muted-foreground line-through">{formatPriceUSD(original)}</span>
+                      ) : null}
+                    </div>
+                  )
+                })()}
 
                 {/* 主要配置 */}
                 {mainSpecs.length > 0 && (

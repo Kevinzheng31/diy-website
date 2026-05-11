@@ -1,0 +1,129 @@
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (131kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+ ⨯ ./app/admin/(protected)/pc-builds/page.tsx
+Error: 
+  [31mx[0m Unterminated string constant
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:274:1]
+ [2m274[0m |         body: JSON.stringify({ is_active: nextActive }),
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+     : [31;1m                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+     `----
+
+  [31mx[0m Expected ',', got 'setBuilds'
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:275:1]
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+     : [31;1m      ^^^^^^^^^[0m
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+ [2m281[0m |     }
+     `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./app/admin/(protected)/pc-builds/page.tsx
+ ⨯ ./app/admin/(protected)/pc-builds/page.tsx
+Error: 
+  [31mx[0m Unterminated string constant
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:274:1]
+ [2m274[0m |         body: JSON.stringify({ is_active: nextActive }),
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+     : [31;1m                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+     `----
+
+  [31mx[0m Expected ',', got 'setBuilds'
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:275:1]
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+     : [31;1m      ^^^^^^^^^[0m
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+ [2m281[0m |     }
+     `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./app/admin/(protected)/pc-builds/page.tsx
+ ⨯ ./app/admin/(protected)/pc-builds/page.tsx
+Error: 
+  [31mx[0m Unterminated string constant
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:274:1]
+ [2m274[0m |         body: JSON.stringify({ is_active: nextActive }),
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+     : [31;1m                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+     `----
+
+  [31mx[0m Expected ',', got 'setBuilds'
+     ,-[[36;1;4mA:\diy-webside\vs diy\diy-website\app\admin\(protected)\pc-builds\page.tsx[0m:275:1]
+ [2m275[0m |       })
+ [2m276[0m | 
+ [2m277[0m |       const result = await parseApiResponse<ApiResponse<PcBuild>>(response, '鐘舵€佹洿鏂板け璐?)
+ [2m278[0m |       setBuilds((prev) => prev.map((item) => (item.id === build.id ? (result.data as PcBuild) : item)))
+     : [31;1m      ^^^^^^^^^[0m
+ [2m279[0m |     } catch (err: any) {
+ [2m280[0m |       alert(err.message || '鐘舵€佹洿鏂板け璐?)
+ [2m281[0m |     }
+     `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./app/admin/(protected)/pc-builds/page.tsx
+ ⨯ TypeError: __webpack_modules__[moduleId] is not a function
+    at Object.__webpack_require__ [as require] (A:\diy-webside\vs diy\diy-website\.next\server\webpack-runtime.js:33:42)
+digest: "1585380224"
+TypeError: __webpack_modules__[moduleId] is not a function
+    at Object.__webpack_require__ [as require] (A:\diy-webside\vs diy\diy-website\.next\server\webpack-runtime.js:33:42)
+    at require (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:40:20064)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108376
+    at ea (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108583)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:110813
+    at Object._fromJSON (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:111370)
+    at JSON.parse (<anonymous>)
+    at ec (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:109078)
+    at eo (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108123)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115291
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115308
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115341
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115358
+    at t (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115581)
+ ⨯ TypeError: __webpack_modules__[moduleId] is not a function
+    at Object.__webpack_require__ [as require] (A:\diy-webside\vs diy\diy-website\.next\server\webpack-runtime.js:33:42)
+    at require (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:40:20064)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108376
+    at ea (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108583)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:110813
+    at Object._fromJSON (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:111370)
+    at JSON.parse (<anonymous>)
+    at ec (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:109078)
+    at eo (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:108123)
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115291
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115308
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115341
+    at A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115358
+    at t (A:\diy-webside\vs diy\diy-website\node_modules\next\dist\compiled\next-server\app-page.runtime.dev.js:35:115581) {
+  page: '/'
+}

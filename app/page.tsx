@@ -37,7 +37,7 @@ export default function Home() {
 
   return (
     <>
-      <main className="min-h-screen bg-background overflow-x-hidden">
+      <main className="min-h-screen overflow-x-hidden bg-background page-enter">
         {/* 装机中心首屏主视觉区（Above the Fold） */}
         {/* HeroCarousel（轮播即 Hero，80~90vh 全宽）；下方直接是活动/商品区 */}
         <ModuleErrorBoundary moduleName="HomeSectionBuildCenterHero">

@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import type { HotProduct } from '@/types/homeContent'
 
 type DataState = 'loading' | 'ready' | 'error'
@@ -24,6 +26,7 @@ const VISIBLE_COUNT = 4
  * - 左右箭头控制窗口滑动
  */
 export default function HotProducts() {
+  const { language } = useI18n()
   const [hotProducts, setHotProducts] = useState<HotProduct[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
   // 轻分页状态：当前窗口起始索引
@@ -36,7 +39,7 @@ export default function HotProducts() {
         setDataState('loading')
         setHotProducts([])
         
-        const response = await fetch('/api/home/hot-products', {
+        const response = await fetch(withLanguageQuery('/api/home/hot-products', language), {
           cache: 'no-store'
         })
         const result = await response.json()
@@ -58,7 +61,7 @@ export default function HotProducts() {
     }
 
     loadData()
-  }, [])
+  }, [language])
 
   // 计算分页相关值
   const totalItems = hotProducts.length

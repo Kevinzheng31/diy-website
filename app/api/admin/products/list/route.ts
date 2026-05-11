@@ -36,15 +36,24 @@ export async function GET(request: NextRequest) {
 
     console.log(`[admin/products] loaded ${data?.length || 0} products`)
 
-    // 为每个商品计算derived_status（统一状态模型）
-    const productsWithStatus = (data || []).map((product: any) => ({
-      ...product,
-      derived_status: getDerivedStatus({
-        status: product.status,
-        stock: product.stock,
-        scheduled_at: product.scheduled_at || null
-      })
-    }))
+    // 为每个商品计算 derived_status，并统一图片主图字段回退
+    const productsWithStatus = (data || []).map((product: any) => {
+      const firstImageFromImages = Array.isArray(product.images)
+        ? product.images.find((img: any) => typeof img?.url === 'string' && img.url.trim() !== '')?.url || null
+        : null
+      const resolvedImage = product.main_image_url || product.image_url || firstImageFromImages || null
+
+      return {
+        ...product,
+        main_image_url: resolvedImage,
+        image_url: resolvedImage,
+        derived_status: getDerivedStatus({
+          status: product.is_active ? 'active' : 'draft',
+          stock: product.stock,
+          scheduled_at: product.scheduled_at || null
+        })
+      }
+    })
 
     return NextResponse.json({ data: productsWithStatus, error: null })
   } catch (err: any) {

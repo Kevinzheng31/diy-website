@@ -3,10 +3,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import { Loader2, ChevronLeft, ChevronRight, Flame } from 'lucide-react'
 import type { HotProduct } from '@/types/homeContent'
 
@@ -26,6 +28,7 @@ type DataState = 'loading' | 'ready' | 'error'
  * - 数据 = 0 时显示空状态
  */
 export default function HotProductsPage() {
+  const { language } = useI18n()
   const [hotProducts, setHotProducts] = useState<HotProduct[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
   
@@ -57,7 +60,7 @@ export default function HotProductsPage() {
       try {
         setDataState('loading')
         
-        const response = await fetch('/api/home/hot-products/all', {
+        const response = await fetch(withLanguageQuery('/api/home/hot-products/all', language), {
           cache: 'no-store'
         })
         const result = await response.json()
@@ -78,7 +81,7 @@ export default function HotProductsPage() {
     }
 
     loadData()
-  }, [])
+  }, [language])
 
   // 无限滚动 - 监听滚动到底部
   const loadMore = useCallback(() => {

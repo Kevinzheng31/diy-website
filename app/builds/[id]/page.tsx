@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ActionButton } from '@/components/ui/action-button'
@@ -12,6 +13,7 @@ import { formatPriceUSD } from '@/utils/price'
 import { useCart } from '@/store/cartStore'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { buildIdToCartId } from '@/utils/buildCartMapping'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import {
   ArrowLeft,
   ShoppingCart,
@@ -34,6 +36,8 @@ interface PcBuild {
   description: string | null
   cover_image: string | null
   price: number
+  price_current?: number | null
+  price_original?: number | null
   order_index: number
   spec: Record<string, string> | null
 }
@@ -57,6 +61,7 @@ const SPEC_ORDER = ['cpu', 'gpu', 'motherboard', 'memory', 'storage', 'psu', 'co
 export default function BuildDetailPage() {
   const params = useParams()
   const router = useRouter()
+  const { language } = useI18n()
   const buildId = params.id as string
   const { addToCart, isHydrated } = useCart()
   const requireAuth = useRequireAuth()
@@ -73,7 +78,7 @@ export default function BuildDetailPage() {
         setLoading(true)
         setError(null)
 
-        const response = await fetch(`/api/home/recommend-builds/${buildId}`, {
+        const response = await fetch(withLanguageQuery(`/api/home/recommend-builds/${buildId}`, language), {
           cache: 'no-store',
         })
         const result = await response.json()
@@ -110,7 +115,7 @@ export default function BuildDetailPage() {
     if (buildId) {
       loadBuild()
     }
-  }, [buildId])
+  }, [buildId, language])
 
   // Toast 自动消失
   useEffect(() => {
@@ -141,7 +146,8 @@ export default function BuildDetailPage() {
         }
 
         // 添加到购物车（使用数据库价格）
-        addToCart('build', cartId, build.price, display)
+        const currentPrice = build.price_current ?? build.price
+        addToCart('build', cartId, currentPrice, display)
         setShowToast(true)
       } catch (error) {
         console.error('加入购物车失败:', error)
@@ -168,7 +174,8 @@ export default function BuildDetailPage() {
           source_label: '推荐配置',
         }
 
-        addToCart('build', cartId, build.price, display)
+        const currentPrice = build.price_current ?? build.price
+        addToCart('build', cartId, currentPrice, display)
         setTimeout(() => router.push('/checkout'), 100)
       } catch (error) {
         console.error('立即购买失败:', error)
@@ -219,6 +226,9 @@ export default function BuildDetailPage() {
   }
 
   const spec = build.spec || {}
+  const currentPrice = build.price_current ?? build.price
+  const originalPrice = build.price_original ?? currentPrice
+  const hasDiscount = originalPrice > currentPrice
   const specEntries = SPEC_ORDER
     .filter(key => spec[key] && spec[key].trim())
     .map(key => ({
@@ -272,9 +282,12 @@ export default function BuildDetailPage() {
                   {/* 价格 */}
                   <div className="p-4 bg-primary/5 rounded-lg border">
                     <p className="text-sm text-muted-foreground mb-1">方案价格</p>
-                    <p className="text-3xl font-bold text-primary">
-                      {formatPriceUSD(build.price)}
-                    </p>
+                    <p className="text-3xl font-bold text-primary">{formatPriceUSD(currentPrice)}</p>
+                    {hasDiscount ? (
+                      <p className="mt-1 text-sm text-muted-foreground line-through">
+                        {formatPriceUSD(originalPrice)}
+                      </p>
+                    ) : null}
                   </div>
 
                   {/* 描述 */}

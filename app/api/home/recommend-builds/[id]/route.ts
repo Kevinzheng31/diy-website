@@ -1,76 +1,72 @@
-// API 路由：获取单个装机推荐详情
-// GET /api/home/recommend-builds/[id]
-// 
-// 重要：必须明确 select price 字段，不使用通配符
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { resolveLanguageWithSettings } from '@/utils/i18n/language'
+import { localizeRecord } from '@/utils/i18n/common'
 
-// 禁用缓存，确保数据一致性
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+function normalizeSpec(spec: unknown): Record<string, string> {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {}
+  const result: Record<string, string> = {}
+  Object.entries(spec as Record<string, unknown>).forEach(([key, value]) => {
+    if (typeof value === 'string' && value.trim()) {
+      result[key] = value.trim()
+    }
+  })
+  return result
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    )
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-    const { id } = params
+    if (!supabaseUrl || !serviceRoleKey) {
+      return NextResponse.json({ data: null, error: null }, { status: 404 })
+    }
 
-    // 【关键修复】明确列出所有字段，确保 price 被正确返回
-    // 与列表页 API 保持完全一致的字段列表
+    const { language, settings } = await resolveLanguageWithSettings(request)
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+
     const { data, error } = await supabase
       .from('home_recommend_builds')
-      .select('id, title, subtitle, description, cover_image, price, order_index, spec')
-      .eq('id', id)
-      .eq('is_active', true)
+      .select('*')
+      .eq('id', params.id)
+      .or('is_active.is.null,is_active.eq.true')
       .single()
 
-    if (error) {
-      console.error('[RecommendBuildDetail] query error:', error)
-      return NextResponse.json({ data: null, error: null })
+    if (error || !data) {
+      return NextResponse.json({ data: null, error: null }, { status: 404 })
     }
 
-    if (!data) {
-      return NextResponse.json({ data: null, error: null })
-    }
+    const spec = normalizeSpec((data as any).spec)
+    const priceCurrent = toFiniteNumber(spec._price_current) ?? toFiniteNumber((data as any).price_current) ?? toFiniteNumber((data as any).price) ?? 0
+    const priceOriginal = toFiniteNumber(spec._price_original) ?? toFiniteNumber((data as any).price_original) ?? priceCurrent
+    const localized = localizeRecord(data as any, ['title', 'subtitle', 'description'], language, settings.fallback_language)
 
-    // 处理 spec 字段
-    let spec = data.spec
-    if (spec === null || spec === undefined) {
-      spec = {}
-    } else if (typeof spec === 'string') {
-      try {
-        spec = JSON.parse(spec)
-      } catch {
-        spec = {}
-      }
-    } else if (typeof spec === 'object' && Array.isArray(spec)) {
-      spec = {}
-    }
-
-    // 返回数据，price 直接来自数据库，不做任何处理
     return NextResponse.json({
       data: {
-        id: data.id,
-        title: data.title,
-        subtitle: data.subtitle,
-        description: data.description,
-        cover_image: data.cover_image,
-        price: data.price,  // 【唯一来源】直接使用数据库值
-        order_index: data.order_index,
-        spec: spec
+        ...localized,
+        price: priceCurrent,
+        price_current: priceCurrent,
+        price_original: priceOriginal,
+        category_id: spec._category_id ?? (data as any).category_id ?? null,
+        spec,
       },
-      error: null
+      error: null,
     })
-  } catch (error: unknown) {
-    console.error('[RecommendBuildDetail] fatal error:', error)
-    return NextResponse.json({ data: null, error: null })
+  } catch {
+    return NextResponse.json({ data: null, error: null }, { status: 404 })
   }
 }
 

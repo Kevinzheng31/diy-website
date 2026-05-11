@@ -3,89 +3,72 @@
 import type { HomeSectionProps } from '@/types/homeModule'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ShieldCheck, Headphones, Truck, RotateCcw } from 'lucide-react'
-
-/**
- * 平台保障项目
- * 文案严格按照要求更新：
- * - 正品保障：所有商品都经过检测和认证，正品保障
- * - 售后说明：二手/特价商品仅在产品本身存在问题时支持退款
- * - 文案不可夸张，不出现"无理由"
- */
-const trustItems = [
-  {
-    id: 'authentic',
-    title: '正品保障',
-    description: '所有商品都经过检测和认证，正品保障',
-    icon: ShieldCheck,
-    iconColor: 'text-green-600',
-    bgColor: 'bg-green-50',
-  },
-  {
-    id: 'support',
-    title: '专业客服',
-    description: '技术团队在线解答，配置咨询一对一服务',
-    icon: Headphones,
-    iconColor: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-  },
-  {
-    id: 'shipping',
-    title: '快速发货',
-    description: '下单后 24 小时内发货，全国配送',
-    icon: Truck,
-    iconColor: 'text-orange-600',
-    bgColor: 'bg-orange-50',
-  },
-  {
-    id: 'aftersales',
-    title: '售后说明',
-    description: '二手/特价商品仅在产品本身存在问题时支持退款',
-    icon: RotateCcw,
-    iconColor: 'text-purple-600',
-    bgColor: 'bg-purple-50',
-  },
-]
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface HomeSectionTrustBadgesProps extends HomeSectionProps {}
 
-/**
- * 平台保障模块
- */
 export default function HomeSectionTrustBadges({ enabled = true, className }: HomeSectionTrustBadgesProps) {
-  // 如果模块被禁用，不渲染
+  const { t } = useI18n()
+
   if (!enabled) return null
 
+  const trustItems = [
+    {
+      id: 'authentic',
+      title: t('home.trust.authentic.title', 'Authenticity Guaranteed'),
+      description: t('home.trust.authentic.desc', 'Products are inspected and verified for reliability.'),
+      icon: ShieldCheck,
+      iconColor: 'text-green-600',
+      bgColor: 'bg-green-50',
+    },
+    {
+      id: 'support',
+      title: t('home.trust.support.title', 'Expert Support'),
+      description: t('home.trust.support.desc', 'One-on-one guidance from our hardware specialists.'),
+      icon: Headphones,
+      iconColor: 'text-blue-600',
+      bgColor: 'bg-blue-50',
+    },
+    {
+      id: 'shipping',
+      title: t('home.trust.shipping.title', 'Fast Shipping'),
+      description: t('home.trust.shipping.desc', 'Orders are processed quickly with nationwide delivery.'),
+      icon: Truck,
+      iconColor: 'text-orange-600',
+      bgColor: 'bg-orange-50',
+    },
+    {
+      id: 'aftersales',
+      title: t('home.trust.aftersales.title', 'After-sales Policy'),
+      description: t('home.trust.aftersales.desc', 'Transparent after-sales terms for used and discounted products.'),
+      icon: RotateCcw,
+      iconColor: 'text-purple-600',
+      bgColor: 'bg-purple-50',
+    },
+  ]
+
   return (
-    <section className={`py-8 bg-background ${className || ''}`}>
+    <section className={`bg-background py-10 ${className || ''}`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Card>
-          <CardHeader className="text-center pb-3">
-            <CardTitle className="text-xl font-semibold">平台保障</CardTitle>
-            <CardDescription className="text-sm">我们承诺为您提供可靠的购物体验</CardDescription>
+        <Card className="apple-panel reveal-up">
+          <CardHeader className="pb-4 text-center">
+            <CardTitle className="text-2xl font-semibold">{t('home.trust.title', 'Platform Assurance')}</CardTitle>
+            <CardDescription className="text-sm">{t('home.trust.subtitle', 'A reliable and secure shopping experience')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {trustItems.map((item) => {
                 const IconComponent = item.icon
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col items-center text-center p-4 rounded-lg bg-muted/20 hover:bg-muted/30 transition-colors"
+                    className="flex flex-col items-center rounded-2xl border border-white/70 bg-white/65 p-5 text-center transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(15,23,42,0.1)]"
                   >
-                    {/* 图标 */}
-                    <div className={`w-11 h-11 rounded-full ${item.bgColor} flex items-center justify-center mb-3`}>
+                    <div className={`mb-3 flex h-11 w-11 items-center justify-center rounded-xl ${item.bgColor}`}>
                       <IconComponent className={`h-5 w-5 ${item.iconColor}`} />
                     </div>
-
-                    {/* 标题 */}
-                    <h3 className="font-medium text-foreground text-sm mb-1">
-                      {item.title}
-                    </h3>
-
-                    {/* 描述 */}
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {item.description}
-                    </p>
+                    <h3 className="mb-1 text-sm font-medium text-foreground">{item.title}</h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{item.description}</p>
                   </div>
                 )
               })}

@@ -3,10 +3,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import TodayDealCard from '@/components/home/TodayDealCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent } from '@/components/ui/card'
 import { PLACEHOLDER_IMAGE } from '@/config/placeholder'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import { Loader2, ChevronLeft, ChevronRight, Timer } from 'lucide-react'
 
 // 每页显示数量
@@ -48,6 +50,7 @@ interface TodayDeal {
  * - 不传 limit，取全量；禁止前端重新计算折扣/价格
  */
 export default function TodayDealsPage() {
+  const { language } = useI18n()
   const [todayDeals, setTodayDeals] = useState<TodayDeal[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
   
@@ -79,7 +82,7 @@ export default function TodayDealsPage() {
       try {
         setDataState('loading')
         
-        const response = await fetch('/api/home/daily-deals', { cache: 'no-store' })
+        const response = await fetch(withLanguageQuery('/api/home/daily-deals', language), { cache: 'no-store' })
         const result = await response.json()
 
         if (response.ok && result.data && Array.isArray(result.data)) {
@@ -98,7 +101,7 @@ export default function TodayDealsPage() {
     }
 
     loadData()
-  }, [])
+  }, [language])
 
   // 无限滚动 - 监听滚动到底部
   const loadMore = useCallback(() => {

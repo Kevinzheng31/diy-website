@@ -1,12 +1,18 @@
-// 首页内容管理相关的类型定义
+﻿// 棣栭〉鍐呭绠＄悊鐩稿叧鐨勭被鍨嬪畾涔?
 
 /**
- * 轮播横幅
+ * 杞挱妯箙
  */
 export interface Banner {
   id: string
   title: string
+  title_zh?: string | null
+  title_en?: string | null
+  title_en_manual?: boolean
   subtitle?: string | null
+  subtitle_zh?: string | null
+  subtitle_en?: string | null
+  subtitle_en_manual?: boolean
   image_url: string
   link_url?: string | null
   order_index: number
@@ -18,7 +24,7 @@ export interface Banner {
 }
 
 /**
- * 今日特价（使用新的 daily_deals 表结构）
+ * 浠婃棩鐗逛环锛堜娇鐢ㄦ柊鐨?daily_deals 琛ㄧ粨鏋勶級
  */
 export interface FeaturedDeal {
   id: string
@@ -36,7 +42,7 @@ export interface FeaturedDeal {
   end_time?: string | null
   created_at: string
   updated_at: string
-  // JOIN products 表后的字段
+  // JOIN products 琛ㄥ悗鐨勫瓧娈?
   product?: {
     id: string
     name: string
@@ -49,7 +55,7 @@ export interface FeaturedDeal {
 }
 
 /**
- * 热销榜
+ * 鐑攢姒?
  */
 export interface BestSeller {
   id: string
@@ -57,7 +63,7 @@ export interface BestSeller {
   rank: number
   created_at: string
   updated_at: string
-  // JOIN products 表后的字段
+  // JOIN products 琛ㄥ悗鐨勫瓧娈?
   product?: {
     id: string
     name: string
@@ -70,7 +76,7 @@ export interface BestSeller {
 }
 
 /**
- * 新品上市
+ * 鏂板搧涓婂競
  */
 export interface NewProduct {
   id: string
@@ -78,7 +84,7 @@ export interface NewProduct {
   order_index: number
   is_active: boolean
   created_at: string
-  // JOIN products 表后的字段
+  // JOIN products 琛ㄥ悗鐨勫瓧娈?
   product?: {
     id: string
     name: string
@@ -91,7 +97,7 @@ export interface NewProduct {
 }
 
 /**
- * 创建/更新新品上市的请求数据
+ * 鍒涘缓/鏇存柊鏂板搧涓婂競鐨勮姹傛暟鎹?
  */
 export interface CreateNewProductInput {
   product_id: string
@@ -104,21 +110,36 @@ export interface UpdateNewProductInput extends Partial<CreateNewProductInput> {
 }
 
 /**
- * 装机配置推荐
+ * 瑁呮満閰嶇疆鎺ㄨ崘
  */
 export interface BuildRecommendation {
   id: string
   title: string
-  price?: number | null
+  title_zh?: string | null
+  title_en?: string | null
+  title_en_manual?: boolean
+  subtitle?: string | null
+  subtitle_zh?: string | null
+  subtitle_en?: string | null
+  subtitle_en_manual?: boolean
   description?: string | null
-  product_ids: string[] // JSONB 数组
-  order_index: number
+  description_zh?: string | null
+  description_en?: string | null
+  description_en_manual?: boolean
+  cover_image?: string | null
+  price?: number | null
+  price_current?: number | null
+  price_original?: number | null
+  is_active?: boolean
+  category_id?: string | null
+  spec?: Record<string, string> | null
+  product_ids?: string[] // JSONB 鏁扮粍锛堟棫缁撴瀯鍏煎锛?  order_index: number
   created_at: string
   updated_at: string
 }
 
 /**
- * 创建/更新轮播的请求数据
+ * 鍒涘缓/鏇存柊杞挱鐨勮姹傛暟鎹?
  */
 export interface CreateBannerInput {
   title: string
@@ -136,7 +157,7 @@ export interface UpdateBannerInput extends Partial<CreateBannerInput> {
 }
 
 /**
- * 创建/更新今日特价的请求数据（使用新的 daily_deals 表结构）
+ * 鍒涘缓/鏇存柊浠婃棩鐗逛环鐨勮姹傛暟鎹紙浣跨敤鏂扮殑 daily_deals 琛ㄧ粨鏋勶級
  */
 export interface CreateFeaturedDealInput {
   product_id: string
@@ -157,7 +178,7 @@ export interface UpdateFeaturedDealInput extends Partial<CreateFeaturedDealInput
 }
 
 /**
- * 创建/更新热销榜的请求数据
+ * 鍒涘缓/鏇存柊鐑攢姒滅殑璇锋眰鏁版嵁
  */
 export interface CreateBestSellerInput {
   product_id: string
@@ -171,7 +192,7 @@ export interface UpdateBestSellerInput {
 }
 
 /**
- * 创建/更新新品上市的请求数据
+ * 鍒涘缓/鏇存柊鏂板搧涓婂競鐨勮姹傛暟鎹?
  */
 export interface CreateNewArrivalInput {
   product_id: string
@@ -184,7 +205,7 @@ export interface UpdateNewArrivalInput extends Partial<CreateNewArrivalInput> {
 }
 
 /**
- * 热销产品
+ * 鐑攢浜у搧
  */
 export interface HotProduct {
   id: string
@@ -193,7 +214,7 @@ export interface HotProduct {
   is_active: boolean
   created_at: string
   updated_at: string
-  // JOIN products 表后的字段
+  // JOIN products 琛ㄥ悗鐨勫瓧娈?
   product?: {
     id: string
     name: string
@@ -206,7 +227,7 @@ export interface HotProduct {
 }
 
 /**
- * 创建/更新热销产品的请求数据
+ * 鍒涘缓/鏇存柊鐑攢浜у搧鐨勮姹傛暟鎹?
  */
 export interface CreateHotProductInput {
   product_id: string
@@ -219,7 +240,7 @@ export interface UpdateHotProductInput extends Partial<CreateHotProductInput> {
 }
 
 /**
- * 创建/更新装机配置的请求数据
+ * 鍒涘缓/鏇存柊瑁呮満閰嶇疆鐨勮姹傛暟鎹?
  */
 export interface CreateBuildRecommendationInput {
   title: string
@@ -232,4 +253,5 @@ export interface CreateBuildRecommendationInput {
 export interface UpdateBuildRecommendationInput extends Partial<CreateBuildRecommendationInput> {
   id: string
 }
+
 

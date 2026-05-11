@@ -1,0 +1,22 @@
+
+> diy-website@0.1.0 dev
+> next dev -p 3024
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3024
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 1297ms
+ ✓ Compiled /middleware in 131ms (191 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 1711ms (796 modules)
+ GET / 200 in 1855ms
+ ✓ Compiled in 210ms (405 modules)
+ ✓ Compiled /admin/home in 256ms (803 modules)
+ GET /admin/home 200 in 350ms
+ ✓ Compiled /admin/pc-builds in 377ms (994 modules)
+ GET /admin/pc-builds 200 in 491ms
+ ✓ Compiled /admin/products/new in 133ms (1004 modules)
+ GET /admin/products/new 200 in 219ms
+[?25h

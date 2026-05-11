@@ -1,9 +1,20 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
-import type { Banner, CreateBannerInput, UpdateBannerInput } from '@/types/homeContent'
+import type { Banner } from '@/types/homeContent'
+
+type BannerFormInput = {
+  title: string
+  title_en?: string
+  subtitle?: string
+  subtitle_en?: string
+  image_url: string
+  link_url?: string
+  order_index?: number
+  is_active?: boolean
+}
 
 export default function BannersPage() {
   const [banners, setBanners] = useState<Banner[]>([])
@@ -13,26 +24,28 @@ export default function BannersPage() {
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null)
   const [uploading, setUploading] = useState(false)
 
-  // 表单数据
-  const [formData, setFormData] = useState<CreateBannerInput>({
+  // 琛ㄥ崟鏁版嵁
+  const [formData, setFormData] = useState<BannerFormInput>({
     title: '',
+    title_en: '',
     subtitle: '',
+    subtitle_en: '',
     image_url: '',
     link_url: '',
     order_index: 0,
     is_active: true,
   })
 
-  // 加载轮播列表
+  // 鍔犺浇杞挱鍒楄〃
   const loadBanners = async () => {
     try {
       setLoading(true)
       setError(null)
 
-      // 获取当前用户的 session
+      // 鑾峰彇褰撳墠鐢ㄦ埛鐨?session
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        setError('请先登录')
+        setError('璇峰厛鐧诲綍')
         return
       }
 
@@ -45,13 +58,13 @@ export default function BannersPage() {
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || '加载失败')
+        throw new Error(result.error || '鍔犺浇澶辫触')
       }
 
       setBanners(result.data || [])
     } catch (err: any) {
-      console.error('加载轮播失败:', err)
-      setError(err.message || '加载失败')
+      console.error('鍔犺浇杞挱澶辫触:', err)
+      setError(err.message || '鍔犺浇澶辫触')
     } finally {
       setLoading(false)
     }
@@ -61,15 +74,15 @@ export default function BannersPage() {
     loadBanners()
   }, [])
 
-  // 上传图片
+  // 涓婁紶鍥剧墖
   const handleImageUpload = async (file: File) => {
     try {
       setUploading(true)
 
-      // 获取当前用户的 session
+      // 鑾峰彇褰撳墠鐢ㄦ埛鐨?session
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        throw new Error('请先登录')
+        throw new Error('璇峰厛鐧诲綍')
       }
 
       const formData = new FormData()
@@ -87,54 +100,49 @@ export default function BannersPage() {
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || '上传失败')
+        throw new Error(result.error || '涓婁紶澶辫触')
       }
 
       setFormData(prev => ({ ...prev, image_url: result.data.url }))
     } catch (err: any) {
-      console.error('上传图片失败:', err)
-      alert(err.message || '上传失败')
+      console.error('涓婁紶鍥剧墖澶辫触:', err)
+      alert(err.message || '涓婁紶澶辫触')
     } finally {
       setUploading(false)
     }
   }
 
-  // 提交表单（新增或更新）
+  // 鎻愪氦琛ㄥ崟锛堟柊澧炴垨鏇存柊锛?
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     try {
-      // 获取当前用户的 session
+      // 鑾峰彇褰撳墠鐢ㄦ埛鐨?session
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        throw new Error('请先登录')
+        throw new Error('璇峰厛鐧诲綍')
       }
 
       if (editingBanner) {
-        // 更新
-        const updateData: UpdateBannerInput = {
-          id: editingBanner.id,
-          ...formData,
-        }
-
+        // 鏇存柊
         const response = await fetch(`/api/admin/banners/${editingBanner.id}`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${session.access_token}`,
           },
-          body: JSON.stringify(updateData),
+          body: JSON.stringify(formData),
         })
 
         const result = await response.json()
 
         if (!response.ok) {
-          throw new Error(result.error || '更新失败')
+          throw new Error(result.error || '鏇存柊澶辫触')
         }
 
-        alert('更新成功')
+        alert('鏇存柊鎴愬姛')
       } else {
-        // 新增
+        // 鏂板
         const response = await fetch('/api/admin/banners', {
           method: 'POST',
           headers: {
@@ -147,16 +155,18 @@ export default function BannersPage() {
         const result = await response.json()
 
         if (!response.ok) {
-          throw new Error(result.error || '创建失败')
+          throw new Error(result.error || '鍒涘缓澶辫触')
         }
 
-        alert('创建成功')
+        alert('鍒涘缓鎴愬姛')
       }
 
-      // 重置表单并重新加载列表
+      // 閲嶇疆琛ㄥ崟骞堕噸鏂板姞杞藉垪琛?
       setFormData({
         title: '',
+        title_en: '',
         subtitle: '',
+        subtitle_en: '',
         image_url: '',
         link_url: '',
         order_index: 0,
@@ -166,22 +176,22 @@ export default function BannersPage() {
       setEditingBanner(null)
       loadBanners()
     } catch (err: any) {
-      console.error('提交失败:', err)
-      alert(err.message || '操作失败')
+      console.error('鎻愪氦澶辫触:', err)
+      alert(err.message || '鎿嶄綔澶辫触')
     }
   }
 
-  // 删除轮播
+  // 鍒犻櫎杞挱
   const handleDelete = async (id: string) => {
-    if (!confirm('确定要删除这个轮播吗？')) {
+    if (!confirm('确认删除该轮播吗？')) {
       return
     }
 
     try {
-      // 获取当前用户的 session
+      // 鑾峰彇褰撳墠鐢ㄦ埛鐨?session
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        throw new Error('请先登录')
+        throw new Error('璇峰厛鐧诲綍')
       }
 
       const response = await fetch(`/api/admin/banners/${id}`, {
@@ -194,23 +204,25 @@ export default function BannersPage() {
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || '删除失败')
+        throw new Error(result.error || '鍒犻櫎澶辫触')
       }
 
-      alert('删除成功')
+      alert('鍒犻櫎鎴愬姛')
       loadBanners()
     } catch (err: any) {
-      console.error('删除失败:', err)
-      alert(err.message || '删除失败')
+      console.error('鍒犻櫎澶辫触:', err)
+      alert(err.message || '鍒犻櫎澶辫触')
     }
   }
 
-  // 开始编辑
+  // 寮€濮嬬紪杈?
   const handleEdit = (banner: Banner) => {
     setEditingBanner(banner)
     setFormData({
       title: banner.title,
+      title_en: (banner as any).title_en || '',
       subtitle: banner.subtitle || '',
+      subtitle_en: (banner as any).subtitle_en || '',
       image_url: banner.image_url,
       link_url: banner.link_url || '',
       order_index: banner.order_index,
@@ -219,13 +231,15 @@ export default function BannersPage() {
     setShowForm(true)
   }
 
-  // 取消编辑
+  // 鍙栨秷缂栬緫
   const handleCancel = () => {
     setShowForm(false)
     setEditingBanner(null)
     setFormData({
       title: '',
+      title_en: '',
       subtitle: '',
+      subtitle_en: '',
       image_url: '',
       link_url: '',
       order_index: 0,
@@ -239,7 +253,7 @@ export default function BannersPage() {
         <div className="container mx-auto px-4 py-8">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-secondary">加载中...</p>
+            <p className="text-secondary">鍔犺浇涓?..</p>
           </div>
         </div>
       </div>
@@ -249,18 +263,18 @@ export default function BannersPage() {
   return (
     <div className="min-h-screen surface-variant">
       <div className="container mx-auto px-4 py-8">
-        {/* 头部 */}
+        {/* 澶撮儴 */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="section-title text-3xl font-bold">轮播管理</h1>
-            <p className="section-subtitle mt-1">管理首页轮播横幅</p>
+            <h1 className="section-title text-3xl font-bold">杞挱绠＄悊</h1>
+            <p className="section-subtitle mt-1">绠＄悊棣栭〉杞挱妯箙</p>
           </div>
           <div className="flex gap-4">
             <Link
               href="/admin"
               className="px-4 py-2 bg-gray-600 text-on-dark rounded-lg hover:bg-gray-700 transition-colors"
             >
-              返回
+              杩斿洖
             </Link>
             <button
               onClick={() => {
@@ -277,28 +291,28 @@ export default function BannersPage() {
               }}
               className="px-4 py-2 bg-blue-600 text-on-dark rounded-lg hover:bg-blue-700 transition-colors"
             >
-              ➕ 新增轮播
+              鉃?鏂板杞挱
             </button>
           </div>
         </div>
 
-        {/* 错误提示 */}
+        {/* 閿欒鎻愮ず */}
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
             <p className="text-red-600">{error}</p>
           </div>
         )}
 
-        {/* 表单 */}
+        {/* 琛ㄥ崟 */}
         {showForm && (
           <div className="surface-elevated rounded-lg shadow-md border border-gray-200 p-6 mb-6">
             <h2 className="text-xl font-semibold text-primary mb-4">
-              {editingBanner ? '编辑轮播' : '新增轮播'}
+              {editingBanner ? '缂栬緫杞挱' : '鏂板杞挱'}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-primary mb-1">
-                  标题 *
+                  鏍囬 *
                 </label>
                 <input
                   type="text"
@@ -311,7 +325,18 @@ export default function BannersPage() {
 
               <div>
                 <label className="block text-sm font-medium text-primary mb-1">
-                  副标题
+                  鑻辨枃鏍囬锛堝彲閫夛紝鐣欑┖鑷姩缈昏瘧锛?                </label>
+                <input
+                  type="text"
+                  value={formData.title_en}
+                  onChange={(e) => setFormData({ ...formData, title_en: e.target.value })}
+                  className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-primary mb-1">
+                  鍓爣棰?
                 </label>
                 <input
                   type="text"
@@ -323,7 +348,19 @@ export default function BannersPage() {
 
               <div>
                 <label className="block text-sm font-medium text-primary mb-1">
-                  图片 URL *
+                  鑻辨枃鍓爣棰橈紙鍙€夛級
+                </label>
+                <input
+                  type="text"
+                  value={formData.subtitle_en}
+                  onChange={(e) => setFormData({ ...formData, subtitle_en: e.target.value })}
+                  className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-primary mb-1">
+                  鍥剧墖 URL *
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -334,7 +371,7 @@ export default function BannersPage() {
                     required
                   />
                   <label className="px-4 py-2 bg-gray-600 text-on-dark rounded-lg hover:bg-gray-700 cursor-pointer">
-                    {uploading ? '上传中...' : '上传图片'}
+                    {uploading ? '涓婁紶涓?..' : '涓婁紶鍥剧墖'}
                     <input
                       type="file"
                       accept="image/*"
@@ -350,7 +387,7 @@ export default function BannersPage() {
                 {formData.image_url && (
                   <img
                     src={formData.image_url}
-                    alt="预览"
+                    alt="棰勮"
                     className="mt-2 w-32 h-20 object-cover rounded border"
                   />
                 )}
@@ -358,7 +395,7 @@ export default function BannersPage() {
 
               <div>
                 <label className="block text-sm font-medium text-primary mb-1">
-                  链接 URL
+                  閾炬帴 URL
                 </label>
                 <input
                   type="text"
@@ -371,7 +408,7 @@ export default function BannersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-primary mb-1">
-                    排序索引
+                    鎺掑簭绱㈠紩
                   </label>
                   <input
                     type="number"
@@ -383,15 +420,15 @@ export default function BannersPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-primary mb-1">
-                    状态
+                    鐘舵€?
                   </label>
                   <select
                     value={formData.is_active ? 'true' : 'false'}
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.value === 'true' })}
                     className="form-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="true">启用</option>
-                    <option value="false">停用</option>
+                    <option value="true">鍚敤</option>
+                    <option value="false">鍋滅敤</option>
                   </select>
                 </div>
               </div>
@@ -401,39 +438,39 @@ export default function BannersPage() {
                   type="submit"
                   className="px-6 py-2 bg-blue-600 text-on-dark rounded-lg hover:bg-blue-700 transition-colors"
                 >
-                  {editingBanner ? '更新' : '创建'}
+                  {editingBanner ? '鏇存柊' : '鍒涘缓'}
                 </button>
                 <button
                   type="button"
                   onClick={handleCancel}
                   className="px-6 py-2 bg-gray-600 text-on-dark rounded-lg hover:bg-gray-700 transition-colors"
                 >
-                  取消
+                  鍙栨秷
                 </button>
               </div>
             </form>
           </div>
         )}
 
-        {/* 列表 */}
+        {/* 鍒楄〃 */}
         <div className="surface-elevated rounded-lg shadow-md border border-gray-200 overflow-hidden">
           <table className="w-full">
             <thead className="surface-variant">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
-                  排序
+                  鎺掑簭
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
-                  图片
+                  鍥剧墖
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
-                  标题
+                  鏍囬
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
-                  状态
+                  鐘舵€?
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted uppercase tracking-wider">
-                  操作
+                  鎿嶄綔
                 </th>
               </tr>
             </thead>
@@ -441,7 +478,7 @@ export default function BannersPage() {
               {banners.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-4 text-center text-muted">
-                    暂无轮播数据
+                    鏆傛棤杞挱鏁版嵁
                   </td>
                 </tr>
               ) : (
@@ -471,7 +508,7 @@ export default function BannersPage() {
                             : 'bg-gray-100 text-gray-800'
                         }`}
                       >
-                        {banner.is_active ? '启用' : '停用'}
+                        {banner.is_active ? '鍚敤' : '鍋滅敤'}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -479,13 +516,13 @@ export default function BannersPage() {
                         onClick={() => handleEdit(banner)}
                         className="text-blue-600 hover:text-blue-900 mr-4"
                       >
-                        编辑
+                        缂栬緫
                       </button>
                       <button
                         onClick={() => handleDelete(banner.id)}
                         className="text-red-600 hover:text-red-900"
                       >
-                        删除
+                        鍒犻櫎
                       </button>
                     </td>
                   </tr>
@@ -498,4 +535,5 @@ export default function BannersPage() {
     </div>
   )
 }
+
 

@@ -1,0 +1,39 @@
+
+> diy-website@0.1.0 dev
+> next dev -p 3016
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3016
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 1333ms
+ ✓ Compiled /middleware in 487ms (191 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 3s (796 modules)
+ GET / 200 in 3274ms
+ ✓ Compiled in 732ms (405 modules)
+ ○ Compiling /admin ...
+ ✓ Compiled /admin in 2.2s (802 modules)
+ GET /admin 200 in 2998ms
+ ○ Compiling /admin/pc-builds ...
+ ✓ Compiled /admin/pc-builds in 581ms (993 modules)
+ GET /admin/pc-builds 200 in 683ms
+ ✓ Compiled /admin/home in 100ms (1002 modules)
+ GET /admin/home 200 in 216ms
+ ✓ Compiled /admin/products/new in 158ms (1012 modules)
+ GET /admin/products/new 200 in 298ms
+ ✓ Compiled in 435ms (516 modules)
+ ✓ Compiled in 181ms (516 modules)
+ ✓ Compiled in 151ms (516 modules)
+ ✓ Compiled / in 130ms (391 modules)
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 546ms (1120 modules)
+ GET / 500 in 841ms
+ ✓ Compiled /admin/home in 37ms (447 modules)
+ GET /admin/home 200 in 114ms
+ ✓ Compiled /admin/pc-builds in 290ms (540 modules)
+ GET /admin/pc-builds 200 in 392ms
+ ✓ Compiled /admin/products/new in 89ms (546 modules)
+ GET /admin/products/new 200 in 172ms
+[?25h

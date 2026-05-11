@@ -1,149 +1,196 @@
-// Admin API 路由：装机推荐管理 - 更新和删除
-// PUT /api/admin/recommendations/[id] - 更新推荐
-// DELETE /api/admin/recommendations/[id] - 软删除推荐（is_active=false）
-import { NextRequest, NextResponse } from 'next/server'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import { buildBilingualText } from '@/utils/i18n/autoTranslate'
 
-export interface UpdateRecommendBuildInput {
-  title?: string
-  subtitle?: string
-  description?: string
-  cover_image?: string
-  price?: number
-  order_index?: number
-  is_active?: boolean
-  spec?: Record<string, string>
+type BuildSpec = Record<string, string>
+
+function normalizeOptionalString(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
 }
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+function normalizeOptionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value !== 'number' || Number.isNaN(value)) return null
+  return value
+}
+
+function getSpecNumber(spec: unknown, key: string): number | null {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null
+  const value = (spec as Record<string, unknown>)[key]
+  if (typeof value !== 'string' || value.trim() === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function isBuildDomain(domain: unknown): boolean {
+  return domain === 'build' || domain === 'builds'
+}
+
+function createServiceClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error('Missing Supabase service credentials')
+  }
+
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    // 验证管理员权限
     const adminUser = await verifyAdminUser(request)
     if (!adminUser || !adminUser.isAdmin) {
-      return NextResponse.json(
-        { data: null, error: '无权限访问' },
-        { status: 403 }
-      )
+      return NextResponse.json({ data: null, error: '无权限访问' }, { status: 403 })
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-    if (!supabaseUrl || !supabaseServiceRoleKey) {
-      return NextResponse.json(
-        { data: null, error: '服务器配置错误' },
-        { status: 500 }
-      )
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    })
-
+    const supabase = createServiceClient()
     const { id } = params
+    const body = await request.json()
 
-    // 解析请求体
-    const body: UpdateRecommendBuildInput = await request.json()
+    const { data: existingBuild, error: existingError } = await supabase
+      .from('home_recommend_builds')
+      .select('*')
+      .eq('id', id)
+      .single()
 
-    // 调试日志：检查接收到的原始 body
-    console.log('[BUILD SPEC] Admin PUT - Received body:', {
-      id,
-      hasSpec: 'spec' in body,
-      spec: body.spec,
-      specType: typeof body.spec,
-      specIsObject: body.spec && typeof body.spec === 'object',
-      specKeys: body.spec && typeof body.spec === 'object' ? Object.keys(body.spec) : [],
-      specStringified: body.spec ? JSON.stringify(body.spec) : 'null'
-    })
-
-    // 验证 title 不为空（如果提供了）
-    if (body.title !== undefined && body.title.trim() === '') {
-      return NextResponse.json(
-        { data: null, error: '标题不能为空' },
-        { status: 400 }
-      )
+    if (existingError || !existingBuild) {
+      return NextResponse.json({ data: null, error: '方案不存在' }, { status: 404 })
     }
 
-    // 验证 order_index 为整数（如果提供了）
-    if (body.order_index !== undefined && !Number.isInteger(body.order_index)) {
-      return NextResponse.json(
-        { data: null, error: '排序索引必须为整数' },
-        { status: 400 }
-      )
+    const updateData: Record<string, unknown> = {}
+
+    if (body.title !== undefined) {
+      const titleFields = await buildBilingualText({ zhText: body.title, manualEnText: body.title_en })
+      updateData.title = titleFields.zhText
+      updateData.title_zh = titleFields.zhText
+      if (body.title_en || !existingBuild.title_en_manual) {
+        updateData.title_en = titleFields.enText
+        updateData.title_en_manual = titleFields.enManual
+      }
+    } else if (typeof body.title_en === 'string' && body.title_en.trim()) {
+      updateData.title_en = body.title_en.trim()
+      updateData.title_en_manual = true
     }
 
-    // 验证 price 为非负数（如果提供了）
-    if (body.price !== undefined && (typeof body.price !== 'number' || body.price < 0)) {
-      return NextResponse.json(
-        { data: null, error: '价格必须为非负数' },
-        { status: 400 }
-      )
+    if (body.subtitle !== undefined) {
+      const subtitleFields = await buildBilingualText({ zhText: body.subtitle || '', manualEnText: body.subtitle_en })
+      updateData.subtitle = subtitleFields.zhText
+      updateData.subtitle_zh = subtitleFields.zhText
+      if (body.subtitle_en || !existingBuild.subtitle_en_manual) {
+        updateData.subtitle_en = subtitleFields.enText
+        updateData.subtitle_en_manual = subtitleFields.enManual
+      }
+    } else if (typeof body.subtitle_en === 'string' && body.subtitle_en.trim()) {
+      updateData.subtitle_en = body.subtitle_en.trim()
+      updateData.subtitle_en_manual = true
     }
 
-    // 构建更新数据
-    const updateData: any = {}
-    if (body.title !== undefined) updateData.title = body.title.trim()
-    if (body.subtitle !== undefined) updateData.subtitle = body.subtitle?.trim() || null
-    if (body.description !== undefined) updateData.description = body.description?.trim() || null
-    if (body.cover_image !== undefined) updateData.cover_image = body.cover_image?.trim() || null
-    if (body.price !== undefined) updateData.price = body.price
+    if (body.description !== undefined) {
+      const descriptionFields = await buildBilingualText({ zhText: body.description || '', manualEnText: body.description_en })
+      updateData.description = descriptionFields.zhText
+      updateData.description_zh = descriptionFields.zhText
+      if (body.description_en || !existingBuild.description_en_manual) {
+        updateData.description_en = descriptionFields.enText
+        updateData.description_en_manual = descriptionFields.enManual
+      }
+    } else if (typeof body.description_en === 'string' && body.description_en.trim()) {
+      updateData.description_en = body.description_en.trim()
+      updateData.description_en_manual = true
+    }
+
+    if (body.cover_image !== undefined) updateData.cover_image = normalizeOptionalString(body.cover_image)
     if (body.order_index !== undefined) updateData.order_index = body.order_index
     if (body.is_active !== undefined) updateData.is_active = body.is_active
-    
-    // 处理 spec 字段：确保正确写入 JSONB
-    // 注意：即使 spec 是空对象，也要写入（不要跳过）
-    if (body.spec !== undefined) {
-      // 确保 spec 是一个对象（不是 null 或 undefined）
-      if (body.spec && typeof body.spec === 'object' && !Array.isArray(body.spec)) {
-        // 过滤掉空值，只保留非空字符串值
-        const cleanedSpec: Record<string, string> = {}
-        Object.entries(body.spec).forEach(([key, value]) => {
-          // 只保存非空字符串值
-          if (value && typeof value === 'string' && value.trim() !== '') {
-            cleanedSpec[key] = value.trim()
-          }
-        })
-        // 确保 spec 是纯对象，Supabase 会自动序列化为 JSONB
-        updateData.spec = cleanedSpec
-      } else {
-        // 如果 spec 不是有效对象，设置为空对象
-        updateData.spec = {}
+
+    if (body.category_id !== undefined) {
+      const categoryId = normalizeOptionalString(body.category_id)
+      if (!categoryId) {
+        return NextResponse.json({ data: null, error: '分类不能为空' }, { status: 400 })
       }
-      
-      // 调试日志：检查写入数据库之前的 spec 值
-      console.log('[BUILD SPEC] Admin PUT - Before writing to DB:', {
-        id,
-        specFromBody: body.spec,
-        specCleaned: updateData.spec,
-        specType: typeof updateData.spec,
-        specIsObject: typeof updateData.spec === 'object',
-        specKeys: Object.keys(updateData.spec),
-        specKeysLength: Object.keys(updateData.spec).length,
-        specValues: Object.values(updateData.spec),
-        specStringified: JSON.stringify(updateData.spec)
-      })
-    } else {
-      // 如果 body.spec 是 undefined，说明前端没有发送 spec 字段
-      console.log('[BUILD SPEC] Admin PUT - spec is undefined in body, skipping update')
+
+      const { data: category, error: categoryError } = await supabase
+        .from('categories')
+        .select('id, name, slug, domain, is_active')
+        .eq('id', categoryId)
+        .single()
+
+      if (categoryError || !category) {
+        return NextResponse.json({ data: null, error: '分类不存在' }, { status: 400 })
+      }
+
+      if (!category.is_active || !isBuildDomain(category.domain)) {
+        return NextResponse.json({ data: null, error: '分类无效' }, { status: 400 })
+      }
+
+      const existingSpecRaw = (updateData.spec ?? existingBuild.spec ?? {}) as unknown
+      const existingSpec =
+        existingSpecRaw && typeof existingSpecRaw === 'object' && !Array.isArray(existingSpecRaw)
+          ? (existingSpecRaw as BuildSpec)
+          : {}
+
+      updateData.spec = {
+        ...existingSpec,
+        _category_id: categoryId,
+        _category_slug: String(category.slug || ''),
+        _category_name: String(category.name || ''),
+      }
     }
 
-    // 调试日志：检查要写入的数据
-    console.log('[BUILD SPEC] Admin PUT - Update data to write:', {
-      id,
-      updateData,
-      hasSpec: 'spec' in updateData,
-      specInUpdateData: updateData.spec,
-      specStringified: updateData.spec ? JSON.stringify(updateData.spec) : 'null'
-    })
+    const touchesPrice =
+      body.price !== undefined || body.price_current !== undefined || body.price_original !== undefined
 
-    // 更新推荐
+    if (touchesPrice) {
+      const existingCurrent =
+        getSpecNumber(existingBuild.spec, '_price_current') ?? normalizeOptionalNumber(existingBuild.price) ?? 0
+      let nextCurrent = existingCurrent
+
+      if (body.price !== undefined) {
+        const next = normalizeOptionalNumber(body.price)
+        if (next === null || next < 0) {
+          return NextResponse.json({ data: null, error: '现价必须大于或等于 0' }, { status: 400 })
+        }
+        nextCurrent = next
+      }
+
+      if (body.price_current !== undefined) {
+        const next = normalizeOptionalNumber(body.price_current)
+        if (next === null || next < 0) {
+          return NextResponse.json({ data: null, error: '现价必须大于或等于 0' }, { status: 400 })
+        }
+        nextCurrent = next
+      }
+
+      let nextOriginal = getSpecNumber(existingBuild.spec, '_price_original')
+      if (body.price_original !== undefined) {
+        nextOriginal = normalizeOptionalNumber(body.price_original)
+      }
+
+      if (nextOriginal === null) nextOriginal = nextCurrent
+      if (nextOriginal < nextCurrent) {
+        return NextResponse.json({ data: null, error: '原价必须大于或等于现价' }, { status: 400 })
+      }
+
+      updateData.price = nextCurrent
+
+      const existingSpecRaw = (updateData.spec ?? existingBuild.spec ?? {}) as unknown
+      const existingSpec =
+        existingSpecRaw && typeof existingSpecRaw === 'object' && !Array.isArray(existingSpecRaw)
+          ? (existingSpecRaw as BuildSpec)
+          : {}
+      updateData.spec = {
+        ...existingSpec,
+        _price_current: String(nextCurrent),
+        _price_original: String(nextOriginal),
+      }
+    }
+
     const { data: updatedBuild, error: updateError } = await supabase
       .from('home_recommend_builds')
       .update(updateData)
@@ -151,125 +198,44 @@ export async function PUT(
       .select()
       .single()
 
-    // 调试日志：检查更新后的数据
-    if (updatedBuild) {
-      console.log('[BUILD SPEC] Admin PUT - After update (from DB):', {
-        id: updatedBuild.id,
-        spec: updatedBuild.spec,
-        specType: typeof updatedBuild.spec,
-        specIsNull: updatedBuild.spec === null,
-        specIsUndefined: updatedBuild.spec === undefined,
-        specKeys: updatedBuild.spec && typeof updatedBuild.spec === 'object' ? Object.keys(updatedBuild.spec) : [],
-        specValues: updatedBuild.spec && typeof updatedBuild.spec === 'object' ? Object.values(updatedBuild.spec) : [],
-        specStringified: updatedBuild.spec ? JSON.stringify(updatedBuild.spec) : 'null'
-      })
-    }
-
     if (updateError) {
-      console.error('[BUILD SPEC] Admin PUT - Update error:', {
-        error: updateError,
-        message: updateError.message,
-        details: updateError.details,
-        hint: updateError.hint
-      })
+      return NextResponse.json({ data: null, error: updateError.message }, { status: 500 })
     }
 
-    if (updateError) {
-      console.error('更新推荐失败:', updateError)
-      return NextResponse.json(
-        { data: null, error: updateError.message },
-        { status: 500 }
-      )
-    }
-
-    if (!updatedBuild) {
-      return NextResponse.json(
-        { data: null, error: '推荐不存在' },
-        { status: 404 }
-      )
-    }
-
-    return NextResponse.json({
-      data: updatedBuild,
-      error: null
-    })
-  } catch (error: unknown) {
-    console.error('更新推荐失败:', error)
-    const err = error as { message?: string }
-    return NextResponse.json(
-      { data: null, error: err.message || '服务器错误' },
-      { status: 500 }
-    )
+    return NextResponse.json({ data: updatedBuild, error: null })
+  } catch (error: any) {
+    return NextResponse.json({ data: null, error: error?.message || '服务端错误' }, { status: 500 })
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    // 验证管理员权限
     const adminUser = await verifyAdminUser(request)
     if (!adminUser || !adminUser.isAdmin) {
-      return NextResponse.json(
-        { data: null, error: '无权限访问' },
-        { status: 403 }
-      )
+      return NextResponse.json({ data: null, error: '无权限访问' }, { status: 403 })
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-    if (!supabaseUrl || !supabaseServiceRoleKey) {
-      return NextResponse.json(
-        { data: null, error: '服务器配置错误' },
-        { status: 500 }
-      )
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    })
-
+    const supabase = createServiceClient()
     const { id } = params
 
-    // 软删除：只设置 is_active = false，不物理删除记录
     const { data: deletedBuild, error: deleteError } = await supabase
       .from('home_recommend_builds')
-      .update({ is_active: false })
+      .delete()
       .eq('id', id)
-      .select()
+      .select('id')
       .single()
 
     if (deleteError) {
-      console.error('删除推荐失败:', deleteError)
-      return NextResponse.json(
-        { data: null, error: deleteError.message },
-        { status: 500 }
-      )
+      return NextResponse.json({ data: null, error: deleteError.message }, { status: 500 })
     }
 
     if (!deletedBuild) {
-      return NextResponse.json(
-        { data: null, error: '推荐不存在' },
-        { status: 404 }
-      )
+      return NextResponse.json({ data: null, error: '方案不存在' }, { status: 404 })
     }
 
-    return NextResponse.json({
-      data: { id: deletedBuild.id, message: '已软删除（is_active=false）' },
-      error: null
-    })
-  } catch (error: unknown) {
-    console.error('删除推荐失败:', error)
-    const err = error as { message?: string }
-    return NextResponse.json(
-      { data: null, error: err.message || '服务器错误' },
-      { status: 500 }
-    )
+    return NextResponse.json({ data: { id: deletedBuild.id, message: '删除成功' }, error: null })
+  } catch (error: any) {
+    return NextResponse.json({ data: null, error: error?.message || '服务端错误' }, { status: 500 })
   }
 }
 

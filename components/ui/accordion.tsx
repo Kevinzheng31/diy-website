@@ -64,7 +64,7 @@ const AccordionItem = React.forwardRef<HTMLDivElement, AccordionItemProps>(
 
     return (
       <AccordionItemContext.Provider value={{ value, isOpen }}>
-        <div ref={ref} className={cn("border rounded-lg", className)} {...props}>
+        <div ref={ref} className={cn("rounded-2xl border border-border/75 bg-card/90 shadow-[0_8px_20px_rgba(15,23,42,0.05)]", className)} {...props}>
           {children}
         </div>
       </AccordionItemContext.Provider>
@@ -104,7 +104,7 @@ const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTriggerPro
         ref={ref}
         type="button"
         className={cn(
-          "flex flex-1 w-full items-center justify-between p-4 text-sm font-medium transition-all hover:bg-muted/50 [&[data-state=open]>svg]:rotate-180",
+          "flex w-full flex-1 items-center justify-between rounded-2xl p-4 text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted/45 [&[data-state=open]>svg]:rotate-180",
           className
         )}
         onClick={handleClick}
@@ -141,7 +141,7 @@ const AccordionContent = React.forwardRef<HTMLDivElement, AccordionContentProps>
         )}
         {...props}
       >
-        <div className="p-4 pt-0">{children}</div>
+        <div className="p-4 pt-1">{children}</div>
       </div>
     )
   }

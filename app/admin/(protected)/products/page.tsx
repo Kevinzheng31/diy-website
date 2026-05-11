@@ -379,9 +379,13 @@ export default function AdminProductsPage() {
                     <tr key={product.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         {/* 优先使用 main_image_url，否则使用 image_url */}
-                        {(product.main_image_url || product.image_url) ? (
+                        {(product.main_image_url || product.image_url || (Array.isArray((product as any).images)
+                          ? (product as any).images.find((img: any) => typeof img?.url === 'string' && img.url.trim() !== '')?.url
+                          : '')) ? (
                           <img
-                            src={(product.main_image_url || product.image_url) || '/images/placeholder.png'}
+                            src={(product.main_image_url || product.image_url || (Array.isArray((product as any).images)
+                              ? (product as any).images.find((img: any) => typeof img?.url === 'string' && img.url.trim() !== '')?.url
+                              : '')) || '/images/placeholder.png'}
                             alt={product.name}
                             className="w-16 h-16 object-cover rounded"
                             onError={(e) => {

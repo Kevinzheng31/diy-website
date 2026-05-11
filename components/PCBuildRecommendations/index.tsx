@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { withLanguageQuery } from '@/utils/i18n/common'
 
 import { formatPriceUSD } from '@/utils/price'
 
@@ -15,19 +17,28 @@ interface RecommendBuild {
   description: string | null
   cover_image: string | null
   price: number
+  price_current?: number | null
+  price_original?: number | null
   order_index: number
 }
 
 export default function PCBuildRecommendations() {
+  const { language } = useI18n()
   const [builds, setBuilds] = useState<RecommendBuild[]>([])
   const [loading, setLoading] = useState(true)
+
+  const getDisplayPrice = (build: RecommendBuild) => {
+    const current = build.price_current ?? build.price ?? 0
+    const original = build.price_original ?? current
+    return { current, original, discounted: original > current }
+  }
 
   // 从 API 加载装机推荐数据
   useEffect(() => {
     async function loadBuilds() {
       try {
         setLoading(true)
-        const response = await fetch('/api/home/recommend-builds', { cache: 'no-store' })
+        const response = await fetch(withLanguageQuery('/api/home/recommend-builds', language), { cache: 'no-store' })
         const result = await response.json()
 
         if (response.ok && result.data && Array.isArray(result.data)) {
@@ -45,7 +56,7 @@ export default function PCBuildRecommendations() {
     }
 
     loadBuilds()
-  }, [])
+  }, [language])
 
   return (
     <section className="py-12 bg-background">
@@ -130,9 +141,17 @@ export default function PCBuildRecommendations() {
                         )}
 
                         {/* 价格 */}
-                        <p className="text-lg font-bold text-primary mb-3">
-                          {formatPriceUSD(build.price)}
-                        </p>
+                        {(() => {
+                          const { current, original, discounted } = getDisplayPrice(build)
+                          return (
+                            <div className="mb-3 flex items-center gap-2">
+                              <p className="text-lg font-bold text-primary">{formatPriceUSD(current)}</p>
+                              {discounted ? (
+                                <p className="text-xs text-muted-foreground line-through">{formatPriceUSD(original)}</p>
+                              ) : null}
+                            </div>
+                          )
+                        })()}
 
                         {/* 查看按钮 */}
                         <Button className="w-full" size="sm">

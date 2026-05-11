@@ -1,358 +1,397 @@
-/**
+﻿/**
  * 管理员 API: 商品管理
- * POST /api/admin/products - 新建商品（严格校验）
+ * POST /api/admin/products - 新建商品（按 products 真实字段写入）
  * GET /api/admin/products - 获取商品列表（管理员可看所有状态）
  */
 
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { verifyAdminUser } from '@/lib/supabase/adminAuth';
-import { 
-  validateSpecs, 
-  successResponse, 
-  errorResponse, 
-  isValidDomain, 
+import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { verifyAdminUser } from '@/lib/supabase/adminAuth'
+import {
+  successResponse,
+  errorResponse,
+  isValidDomain,
   isValidStatus,
-  type SpecsSchema,
-  type ProductDomain,
-  type ProductStatus
-} from '@/lib/specsValidator';
+} from '@/lib/specsValidator'
+import { buildBilingualText } from '@/utils/i18n/autoTranslate'
 
-// 创建 Supabase Service Role 客户端
 function createServiceClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
   return createClient(supabaseUrl, supabaseServiceKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
 }
 
-// 商品创建请求体
+type ProductImage = {
+  url: string
+  alt?: string
+  sort_order?: number
+}
+
 interface CreateProductRequest {
-  name: string;
-  subtitle?: string;
-  description?: string;
-  domain: ProductDomain;
-  type_code: string;
-  category_id: string;
-  brand?: string;
-  price_current: number;
-  price_original?: number;
-  currency?: string;
-  images?: Array<{ url: string; alt?: string; sort_order?: number }>;
-  specs: Record<string, unknown>;
-  status?: ProductStatus;
-  stock?: number;
+  name: string
+  name_en?: string | null
+  brand?: string | null
+  category_id: string
+  price_original?: number | null
+  price_current: number
+  price?: number | null
+  stock?: number | null
+  description?: string | null
+  description_en?: string | null
+  subtitle?: string | null
+  subtitle_en?: string | null
+  currency?: string | null
+  domain?: string | null
+  type_code?: string | null
+  component_type?: string | null
+  is_active?: boolean
+  main_image_url?: string | null
+  image_url?: string | null
+  gallery?: string[] | null
+  images?: ProductImage[] | null
+  specs?: Record<string, unknown> | null
+  scheduled_at?: string | null
+  published_at?: string | null
+  socket?: string | null
+  chipset?: string | null
+  ram_type?: string | null
+  ram_speed?: number | null
+  capacity_gb?: number | null
+  form_factor?: string | null
+  pcie_version?: string | null
+  vram_gb?: number | null
+  tdp?: number | null
+  psu_wattage?: number | null
+  performance_score?: number | null
+  benchmark_score?: number | null
+  value_score?: number | null
+  is_latest?: boolean
+  is_deprecated?: boolean
+  price_source?: string | null
+  price_last_updated?: string | null
 }
 
-/**
- * GET /api/admin/products - 获取商品列表
- */
-export async function GET(request: NextRequest) {
-  try {
-    // 验证管理员身份
-    const adminResult = await verifyAdminUser(request);
-    if (!adminResult || !adminResult.isAdmin) {
-      return NextResponse.json(
-        errorResponse('UNAUTHORIZED', '需要管理员权限'),
-        { status: 401 }
-      );
-    }
+function normalizeString(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
 
-    const supabase = createServiceClient();
-    
-    // 获取查询参数
-    const { searchParams } = new URL(request.url);
-    const domain = searchParams.get('domain');
-    const typeCode = searchParams.get('type_code');
-    const status = searchParams.get('status');
-    const page = parseInt(searchParams.get('page') || '1');
-    const pageSize = parseInt(searchParams.get('page_size') || '20');
-    const search = searchParams.get('search');
+function normalizeNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const num = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(num) ? num : null
+}
 
-    // 构建查询
-    let query = supabase
-      .from('products')
-      .select(`
-        *,
-        categories:category_id (id, name, slug, domain)
-      `, { count: 'exact' })
-      .order('created_at', { ascending: false });
+function normalizeBoolean(value: unknown, fallback: boolean): boolean {
+  if (typeof value === 'boolean') return value
+  return fallback
+}
 
-    // 过滤条件
-    if (domain && isValidDomain(domain)) {
-      query = query.eq('domain', domain);
-    }
-    if (typeCode) {
-      query = query.eq('type_code', typeCode);
-    }
-    if (status && isValidStatus(status)) {
-      query = query.eq('is_active', status === 'active');
-    }
-    if (search) {
-      query = query.ilike('name', `%${search}%`);
-    }
+function normalizeImageUrl(value: unknown): string | null {
+  return normalizeString(value)
+}
 
-    // 分页
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
-    query = query.range(from, to);
+function normalizeGallery(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .map((item) => normalizeString(item))
+    .filter((item): item is string => Boolean(item))
+}
 
-    const { data, error, count } = await query;
+function normalizeImages(value: unknown): ProductImage[] {
+  if (!Array.isArray(value)) return []
 
-    if (error) {
-      console.error('获取商品列表失败:', error);
-      return NextResponse.json(
-        errorResponse('DB_ERROR', '获取商品列表失败'),
-        { status: 500 }
-      );
-    }
+  const normalized: ProductImage[] = []
 
-    return NextResponse.json(successResponse({
-      items: data || [],
-      total: count || 0,
-      page,
-      pageSize,
-      totalPages: Math.ceil((count || 0) / pageSize)
-    }));
-  } catch (error) {
-    console.error('products GET API 错误:', error);
-    return NextResponse.json(
-      errorResponse('SERVER_ERROR', '服务器内部错误'),
-      { status: 500 }
-    );
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const entry = item as ProductImage
+    const url = normalizeString(entry.url)
+    if (!url) continue
+
+    normalized.push({
+      url,
+      alt: normalizeString(entry.alt) || undefined,
+      sort_order: Number.isFinite(Number(entry.sort_order)) ? Number(entry.sort_order) : undefined,
+    })
+  }
+
+  return normalized
+}
+
+function buildImageFields(body: CreateProductRequest, fallbackAlt: string) {
+  const inputMain = normalizeImageUrl(body.main_image_url)
+  const inputCompat = normalizeImageUrl(body.image_url)
+  const galleryUrls = normalizeGallery(body.gallery)
+  const inputImages = normalizeImages(body.images)
+  const imageUrlsFromImages = inputImages.map((img) => img.url)
+
+  const merged = [inputMain, inputCompat, ...galleryUrls, ...imageUrlsFromImages]
+    .filter((url): url is string => Boolean(url))
+    .filter((url, index, arr) => arr.indexOf(url) === index)
+
+  const finalMain = inputMain || inputCompat || merged[0] || null
+  const finalGallery = merged.filter((url) => url !== finalMain)
+
+  const finalImages = [finalMain, ...finalGallery]
+    .filter((url): url is string => Boolean(url))
+    .map((url, index) => ({
+      url,
+      alt: fallbackAlt,
+      sort_order: index,
+    }))
+
+  return {
+    main_image_url: finalMain,
+    image_url: finalMain,
+    gallery: finalGallery,
+    images: finalImages,
   }
 }
 
-/**
- * POST /api/admin/products - 新建商品
- */
+export async function GET(request: NextRequest) {
+  try {
+    const adminResult = await verifyAdminUser(request)
+    if (!adminResult || !adminResult.isAdmin) {
+      return NextResponse.json(errorResponse('UNAUTHORIZED', '需要管理员权限'), { status: 401 })
+    }
+
+    const supabase = createServiceClient()
+
+    const { searchParams } = new URL(request.url)
+    const domain = searchParams.get('domain')
+    const typeCode = searchParams.get('type_code')
+    const status = searchParams.get('status')
+    const page = parseInt(searchParams.get('page') || '1')
+    const pageSize = parseInt(searchParams.get('page_size') || '20')
+    const search = searchParams.get('search')
+
+    let query = supabase
+      .from('products')
+      .select(
+        `
+        *,
+        category:categories!products_category_id_fkey (id, name, slug, domain)
+      `,
+        { count: 'exact' }
+      )
+      .order('created_at', { ascending: false })
+
+    if (domain && isValidDomain(domain)) {
+      query = query.eq('domain', domain)
+    }
+    if (typeCode) {
+      query = query.eq('type_code', typeCode)
+    }
+    if (status && isValidStatus(status)) {
+      query = query.eq('is_active', status === 'active')
+    }
+    if (search) {
+      query = query.ilike('name', `%${search}%`)
+    }
+
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+    query = query.range(from, to)
+
+    const { data, error, count } = await query
+
+    if (error) {
+      console.error('获取商品列表失败:', error)
+      return NextResponse.json(errorResponse('DB_ERROR', '获取商品列表失败'), { status: 500 })
+    }
+
+    return NextResponse.json(
+      successResponse({
+        items: data || [],
+        total: count || 0,
+        page,
+        pageSize,
+        totalPages: Math.ceil((count || 0) / pageSize),
+      })
+    )
+  } catch (error) {
+    console.error('products GET API 错误:', error)
+    return NextResponse.json(errorResponse('SERVER_ERROR', '服务器内部错误'), { status: 500 })
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
-    // 验证管理员身份
-    const adminResult = await verifyAdminUser(request);
+    const adminResult = await verifyAdminUser(request)
     if (!adminResult || !adminResult.isAdmin) {
-      return NextResponse.json(
-        errorResponse('UNAUTHORIZED', '需要管理员权限'),
-        { status: 401 }
-      );
+      return NextResponse.json(errorResponse('UNAUTHORIZED', '需要管理员权限'), { status: 401 })
     }
 
-    const supabase = createServiceClient();
-    const body: CreateProductRequest = await request.json();
-    const errors: Record<string, string> = {};
+    const supabase = createServiceClient()
+    const body: CreateProductRequest = await request.json()
+    const errors: Record<string, string> = {}
 
-    // ==========================================
-    // 1. 基础字段验证
-    // ==========================================
-    
-    // name 必填
-    if (!body.name || typeof body.name !== 'string' || !body.name.trim()) {
-      errors['name'] = '商品名称不能为空';
+    const name = normalizeString(body.name)
+    const categoryId = normalizeString(body.category_id)
+    const priceCurrent = normalizeNumber(body.price_current)
+    const priceOriginal = normalizeNumber(body.price_original)
+    const stock = normalizeNumber(body.stock) ?? 0
+
+    if (!name) {
+      errors.name = '商品名称不能为空'
     }
 
-    // domain 必填且有效
-    if (!body.domain) {
-      errors['domain'] = 'domain 不能为空';
-    } else if (!isValidDomain(body.domain)) {
-      errors['domain'] = 'domain 必须是 parts/builds/peripherals';
+    if (!categoryId) {
+      errors.category_id = '分类不能为空'
     }
 
-    // type_code 必填
-    if (!body.type_code || typeof body.type_code !== 'string' || !body.type_code.trim()) {
-      errors['type_code'] = 'type_code 不能为空';
+    if (priceCurrent === null || priceCurrent <= 0) {
+      errors.price_current = '现价必须大于 0'
     }
 
-    // category_id 必填
-    if (!body.category_id || typeof body.category_id !== 'string' || !body.category_id.trim()) {
-      errors['category_id'] = 'category_id 不能为空';
+    if (priceOriginal !== null && priceOriginal < (priceCurrent || 0)) {
+      errors.price_original = '原价不能小于现价'
     }
 
-    // price_current 必填且大于 0
-    if (body.price_current === undefined || body.price_current === null) {
-      errors['price_current'] = '当前价格不能为空';
-    } else if (typeof body.price_current !== 'number' || body.price_current <= 0) {
-      errors['price_current'] = '当前价格必须大于 0';
+    if (!Number.isInteger(stock) || stock < 0) {
+      errors.stock = '库存必须是大于等于 0 的整数'
     }
 
-    // status 校验（如果提供）
-    const status = body.status || 'draft';
-    if (!isValidStatus(status)) {
-      errors['status'] = 'status 必须是 draft/active/archived';
-    }
-
-    // 如果基础验证失败，直接返回
     if (Object.keys(errors).length > 0) {
-      return NextResponse.json(
-        errorResponse('VALIDATION_ERROR', '请求参数验证失败', errors),
-        { status: 400 }
-      );
+      return NextResponse.json(errorResponse('VALIDATION_ERROR', '请求参数验证失败', errors), {
+        status: 400,
+      })
     }
 
-    // ==========================================
-    // 2. type_code 存在性和 domain 一致性验证
-    // ==========================================
-    const { data: productType, error: typeError } = await supabase
-      .from('product_types')
-      .select('code, domain, specs_schema, is_active')
-      .eq('code', body.type_code)
-      .single();
-
-    if (typeError || !productType) {
-      return NextResponse.json(
-        errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          type_code: `type_code "${body.type_code}" 不存在`
-        }),
-        { status: 400 }
-      );
-    }
-
-    if (!productType.is_active) {
-      return NextResponse.json(
-        errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          type_code: `type_code "${body.type_code}" 已被禁用`
-        }),
-        { status: 400 }
-      );
-    }
-
-    if (productType.domain !== body.domain) {
-      return NextResponse.json(
-        errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          domain: `domain 不匹配: 商品 domain (${body.domain}) != type domain (${productType.domain})`
-        }),
-        { status: 400 }
-      );
-    }
-
-    // ==========================================
-    // 3. category_id 存在性和 domain 一致性验证
-    // ==========================================
-    const { data: category, error: catError } = await supabase
+    const { data: category, error: categoryError } = await supabase
       .from('categories')
-      .select('id, domain, is_active')
-      .eq('id', body.category_id)
-      .single();
+      .select('id, name, domain, is_active')
+      .eq('id', categoryId)
+      .single()
 
-    if (catError || !category) {
+    if (categoryError || !category) {
       return NextResponse.json(
         errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          category_id: `category_id "${body.category_id}" 不存在`
+          category_id: `category_id "${categoryId}" 不存在`,
         }),
         { status: 400 }
-      );
+      )
     }
 
     if (!category.is_active) {
       return NextResponse.json(
         errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          category_id: `分类 "${body.category_id}" 已被禁用`
+          category_id: '分类已禁用，无法新增商品',
         }),
         { status: 400 }
-      );
+      )
     }
 
-    if (category.domain !== body.domain) {
+    const requestedDomain = normalizeString(body.domain)
+    if (requestedDomain && category.domain && requestedDomain !== category.domain) {
       return NextResponse.json(
         errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-          category_id: `domain 不匹配: 商品 domain (${body.domain}) != 分类 domain (${category.domain})`
+          domain: `domain 不匹配: 商品 domain (${requestedDomain}) != 分类 domain (${category.domain})`,
         }),
         { status: 400 }
-      );
+      )
     }
 
-    // ==========================================
-    // 4. specs 校验（根据 type 的 specs_schema）
-    // ==========================================
-    const specsSchema = productType.specs_schema as SpecsSchema;
-    const specsValidation = validateSpecs(body.specs, specsSchema);
-    
-    if (!specsValidation.valid) {
+    const finalDomain = requestedDomain || category.domain || null
+    const isActive = normalizeBoolean(body.is_active, true)
+    const nowIso = new Date().toISOString()
+    const zhName = normalizeString(body.name) || ''
+    const zhSubtitle = normalizeString(body.subtitle)
+    const zhDescription = normalizeString(body.description)
+
+    const [nameI18n, subtitleI18n, descriptionI18n] = await Promise.all([
+      buildBilingualText({ zhText: zhName, manualEnText: normalizeString(body.name_en) }),
+      buildBilingualText({ zhText: zhSubtitle || '', manualEnText: normalizeString(body.subtitle_en) }),
+      buildBilingualText({ zhText: zhDescription || '', manualEnText: normalizeString(body.description_en) }),
+    ])
+
+    const imageFields = buildImageFields(body, zhName || 'Product image')
+
+    if (!imageFields.main_image_url) {
       return NextResponse.json(
-        errorResponse('VALIDATION_ERROR', 'specs 校验失败', specsValidation.errors),
+        errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
+          main_image_url: '主图不能为空',
+        }),
         { status: 400 }
-      );
+      )
     }
 
-    // ==========================================
-    // 5. 状态转换规则校验
-    // ==========================================
-    if (status === 'active') {
-      // active 商品必须有价格和图片
-      if (!body.price_current || body.price_current <= 0) {
-        return NextResponse.json(
-          errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-            status: '上架商品必须有有效价格'
-          }),
-          { status: 400 }
-        );
-      }
-      
-      if (!body.images || !Array.isArray(body.images) || body.images.length === 0) {
-        return NextResponse.json(
-          errorResponse('VALIDATION_ERROR', '请求参数验证失败', {
-            images: '上架商品必须至少有 1 张图片'
-          }),
-          { status: 400 }
-        );
-      }
+    const payload: Record<string, unknown> = {
+      name,
+      name_zh: nameI18n.zhText,
+      name_en: nameI18n.enText,
+      name_en_manual: nameI18n.enManual,
+      brand: normalizeString(body.brand),
+      category_id: categoryId,
+      price_current: priceCurrent,
+      price_original: priceOriginal,
+      price: priceCurrent,
+      stock,
+      description: descriptionI18n.zhText,
+      description_zh: descriptionI18n.zhText,
+      description_en: descriptionI18n.enText,
+      description_en_manual: descriptionI18n.enManual,
+      subtitle: subtitleI18n.zhText,
+      subtitle_zh: subtitleI18n.zhText,
+      subtitle_en: subtitleI18n.enText,
+      subtitle_en_manual: subtitleI18n.enManual,
+      currency: normalizeString(body.currency) || 'USD',
+      domain: finalDomain,
+      type_code: normalizeString(body.type_code),
+      component_type: normalizeString(body.component_type),
+      is_active: isActive,
+      main_image_url: imageFields.main_image_url,
+      image_url: imageFields.image_url,
+      gallery: imageFields.gallery,
+      images: imageFields.images,
+      specs: body.specs && typeof body.specs === 'object' ? body.specs : {},
+      scheduled_at: normalizeString(body.scheduled_at),
+      published_at: normalizeString(body.published_at) || (isActive ? nowIso : null),
+      socket: normalizeString(body.socket),
+      chipset: normalizeString(body.chipset),
+      ram_type: normalizeString(body.ram_type),
+      ram_speed: normalizeNumber(body.ram_speed),
+      capacity_gb: normalizeNumber(body.capacity_gb),
+      form_factor: normalizeString(body.form_factor),
+      pcie_version: normalizeString(body.pcie_version),
+      vram_gb: normalizeNumber(body.vram_gb),
+      tdp: normalizeNumber(body.tdp),
+      psu_wattage: normalizeNumber(body.psu_wattage),
+      performance_score: normalizeNumber(body.performance_score),
+      benchmark_score: normalizeNumber(body.benchmark_score),
+      value_score: normalizeNumber(body.value_score),
+      is_latest: normalizeBoolean(body.is_latest, true),
+      is_deprecated: normalizeBoolean(body.is_deprecated, false),
+      price_last_updated: normalizeString(body.price_last_updated) || nowIso,
+      price_source: normalizeString(body.price_source) || 'admin_manual',
     }
-
-    // ==========================================
-    // 6. 插入数据
-    // ==========================================
-    const insertData = {
-      name: body.name.trim(),
-      subtitle: body.subtitle?.trim() || null,
-      description: body.description?.trim() || null,
-      domain: body.domain,
-      type_code: body.type_code,
-      category_id: body.category_id,
-      brand: body.brand?.trim() || null,
-      price_current: body.price_current,
-      price_original: body.price_original || null,
-      currency: body.currency || 'CNY',
-      images: body.images || [],
-      image_url: body.images && body.images.length > 0 ? body.images[0].url : null,
-      specs: body.specs || {},
-      is_active: status === 'active',
-      stock: body.stock ?? 0,
-    };
 
     const { data: product, error: insertError } = await supabase
       .from('products')
-      .insert([insertData])
-      .select(`
+      .insert([payload])
+      .select(
+        `
         *,
-        categories:category_id (id, name, slug, domain)
-      `)
-      .single();
+        category:categories!products_category_id_fkey (id, name, slug, domain)
+      `
+      )
+      .single()
 
     if (insertError) {
-      console.error('插入商品失败:', insertError);
-      
-      // 解析触发器错误
-      if (insertError.message.includes('Domain mismatch')) {
-        return NextResponse.json(
-          errorResponse('VALIDATION_ERROR', insertError.message),
-          { status: 400 }
-        );
-      }
-      
-      return NextResponse.json(
-        errorResponse('DB_ERROR', `创建商品失败: ${insertError.message}`),
-        { status: 500 }
-      );
+      console.error('插入商品失败:', insertError)
+      return NextResponse.json(errorResponse('DB_ERROR', `创建商品失败: ${insertError.message}`), {
+        status: 500,
+      })
     }
 
-    console.log('商品创建成功:', product.id, product.name);
-
-    return NextResponse.json(successResponse(product), { status: 201 });
+    return NextResponse.json(successResponse(product), { status: 201 })
   } catch (error) {
-    console.error('products POST API 错误:', error);
-    return NextResponse.json(
-      errorResponse('SERVER_ERROR', '服务器内部错误'),
-      { status: 500 }
-    );
+    console.error('products POST API 错误:', error)
+    return NextResponse.json(errorResponse('SERVER_ERROR', '服务器内部错误'), { status: 500 })
   }
 }
+

@@ -62,7 +62,7 @@ export async function PUT(
     if (willBeActive) {
       const { data: linkedProduct, error: linkedError } = await supabase
         .from('products')
-        .select('id, name, status')
+        .select('id, name, is_active, stock')
         .eq('id', productIdToCheck)
         .single()
 
@@ -73,9 +73,9 @@ export async function PUT(
         )
       }
 
-      if (linkedProduct.status !== 'active') {
+      if (!linkedProduct.is_active || Number(linkedProduct.stock || 0) <= 0) {
         return NextResponse.json(
-          { data: null, error: `该商品未上架（status=${linkedProduct.status}），无法启用新品上市。请先将商品状态设为「上架」后再启用。` },
+          { data: null, error: `该商品未满足上架条件（is_active=${linkedProduct.is_active}, stock=${linkedProduct.stock}），无法启用新品上市。请先确保商品已上架且库存大于 0。` },
           { status: 400 }
         )
       }

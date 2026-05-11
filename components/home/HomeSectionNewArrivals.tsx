@@ -12,6 +12,8 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Package, ArrowRight } from 'lucide-react'
 import HorizontalScrollContainer from '@/components/ui/HorizontalScrollContainer'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { withLanguageQuery } from '@/utils/i18n/common'
 
 type DataState = 'loading' | 'ready' | 'error'
 
@@ -19,76 +21,80 @@ interface HomeSectionNewArrivalsProps extends HomeSectionProps {
   maxItems?: number
 }
 
-/**
- * 新品上市模块
- * 按 created_at 倒序
- * 显示"新品" badge
- */
-export default function HomeSectionNewArrivals({ 
-  enabled = true, 
+export default function HomeSectionNewArrivals({
+  enabled = true,
   className,
-  maxItems = 4 
+  maxItems = 4,
 }: HomeSectionNewArrivalsProps) {
+  const { language, t } = useI18n()
   const [products, setProducts] = useState<NewProduct[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
 
-  // 如果模块被禁用，不渲染
-
-  // 加载数据
   useEffect(() => {
     if (!enabled) return
+
+    let cancelled = false
 
     async function loadData() {
       try {
         setDataState('loading')
         setProducts([])
-        
-        const response = await fetch('/api/home/new-products', { cache: 'no-store' })
+
+        const response = await fetch(withLanguageQuery('/api/home/new-products', language), { cache: 'no-store' })
         const result = await response.json()
 
-        if (response.ok && result.data && Array.isArray(result.data)) {
-          setProducts(result.data)
+        if (!cancelled && Array.isArray(result?.data)) {
+          const nextProducts = result.data
+            .filter((item: any) => item?.product?.id)
+            .slice(0, Math.max(1, maxItems))
+          setProducts(nextProducts)
           setDataState('ready')
-        } else {
+        } else if (!cancelled) {
           setProducts([])
           setDataState('ready')
         }
       } catch (error) {
-        console.error('[HomeSectionNewArrivals] 加载失败:', error)
-        setProducts([])
-        setDataState('error')
+        console.error('[HomeSectionNewArrivals] load failed:', error)
+        if (!cancelled) {
+          setProducts([])
+          setDataState('error')
+        }
       }
     }
 
     loadData()
-  }, [enabled, maxItems])
+
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, language, maxItems])
 
   if (!enabled) return null
 
   return (
-    <section className={`py-8 bg-background ${className || ''}`}>
+    <section className={`bg-background py-10 ${className || ''}`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Card>
+        <Card className="apple-panel reveal-up">
           <CardHeader className="pb-4">
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CardTitle className="text-xl font-semibold">
+                  <CardTitle className="text-2xl font-semibold">
                     <Link href="/collections/new" className="hover:text-primary transition-colors">
-                      新品上市
+                      {t('home.new.title', '新品上市')}
                     </Link>
                   </CardTitle>
-                  <Badge variant="secondary" className="gap-1 bg-green-100 text-green-700 hover:bg-green-100">
+                  <Badge variant="secondary" className="gap-1 bg-slate-100 text-slate-700 hover:bg-slate-100">
                     <Package className="h-3 w-3" />
-                    新品
+                    {t('home.new.badge', '新品')}
                   </Badge>
                 </div>
-                <CardDescription>最新上架的产品</CardDescription>
+                <CardDescription>{t('home.new.subtitle', '最新上架的商品')}</CardDescription>
               </div>
               {dataState === 'ready' && products.length > 0 && (
                 <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
                   <Link href="/collections/new" className="gap-1">
-                    查看更多
+                    {t('common.viewMore', '查看更多')}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -97,12 +103,11 @@ export default function HomeSectionNewArrivals({
           </CardHeader>
           <CardContent>
             <HorizontalScrollContainer>
-              <div className="flex gap-4" style={{ minWidth: 'fit-content' }}>
+              <div className="flex gap-5" style={{ minWidth: 'fit-content' }}>
                 {dataState === 'loading' ? (
-                  // 加载骨架屏
                   Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[calc((100%-16px)/2)] lg:w-[280px] space-y-3">
-                      <Skeleton className="aspect-[4/3] w-full rounded-lg" />
+                    <div key={i} className="w-[calc((100%-16px)/2)] flex-shrink-0 space-y-3 lg:w-[280px]">
+                      <Skeleton className="aspect-[4/3] w-full rounded-xl" />
                       <Skeleton className="h-4 w-3/4" />
                       <Skeleton className="h-4 w-1/2" />
                       <Skeleton className="h-8 w-full" />
@@ -110,9 +115,9 @@ export default function HomeSectionNewArrivals({
                   ))
                 ) : dataState === 'error' ? (
                   <div className="w-full flex-shrink-0">
-                    <Card className="border-destructive/50 bg-destructive/5">
+                    <Card className="border-destructive/35 bg-destructive/5">
                       <CardContent className="py-6 text-center">
-                        <p className="text-muted-foreground text-sm">加载失败，请稍后重试</p>
+                        <p className="text-muted-foreground text-sm">{t('common.loadFailedRetry', '加载失败，请稍后重试')}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -120,7 +125,7 @@ export default function HomeSectionNewArrivals({
                   <div className="w-full flex-shrink-0">
                     <Card className="bg-muted/30">
                       <CardContent className="py-6 text-center">
-                        <p className="text-muted-foreground text-sm">暂无新品，敬请期待</p>
+                        <p className="text-muted-foreground text-sm">{t('home.new.empty', '暂无新品，敬请期待')}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -130,14 +135,14 @@ export default function HomeSectionNewArrivals({
                     if (!product) return null
 
                     return (
-                      <div key={newProduct.id} className="flex-shrink-0 w-[calc((100%-16px)/2)] lg:w-[280px]">
+                      <div key={newProduct.id} className="w-[calc((100%-16px)/2)] flex-shrink-0 reveal-up lg:w-[280px]">
                         <ProductCard
                           id={product.id}
                           name={product.name}
                           image={product.image_url || PLACEHOLDER_IMAGE}
                           originalPrice={product.price_original || 0}
                           currentPrice={product.price_current || 0}
-                          badge="新品"
+                          badge={t('home.new.badge', '新品')}
                           link={`/products/${product.id}`}
                           stock={(product as any).stock || 0}
                           status={((product as any).status as 'draft' | 'active' | 'archived') || 'active'}

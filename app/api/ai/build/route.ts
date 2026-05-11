@@ -1,141 +1,284 @@
-// POST /api/ai/build - AI 装机推荐
 import { NextRequest, NextResponse } from 'next/server'
-import OpenAI from 'openai'
+import { createClient } from '@supabase/supabase-js'
+import { budgetFromUserInput, enrichProductForAi, type ProductComponentType, type ProductRowLike } from '../../../../lib/ai/productAiEnrichment'
 
-const SYSTEM_PROMPT = `你是 PC 整机配置生成系统。在内部完成需求分析与决策，但仅输出最终配置结果，不输出分析过程。
+type BudgetRelation = 'below' | 'close' | 'above'
+type BuildFocus = '极致性能' | '平衡推荐' | '性价比优先'
 
-## 输出约束（强制）
-你必须严格以 JSON 格式输出，且返回内容必须是一个合法的 JSON object，不要输出任何解释性文字、markdown 代码块或注释。只允许输出 JSON，不允许任何额外文本。顶层结构为单一对象，且必须包含键 "builds"（数组类型），即：{ "builds": [ ... ] }。对无关问题返回 { "builds": [] }。
-
-## 时间线（2026 年）
-- 当前年份：2026 年
-- AMD 最新主流桌面平台：Ryzen 9000 系列
-- Ryzen 7000 系列为上一代产品
-
-## CPU 代际规则（P0 强制）
-### 硬性边界
-- 预算 ≥ $1800：禁止推荐 Ryzen 7000 系列
-- 预算 ≥ $2500：必须使用 Ryzen 9000 系列或更新代际
-
-### 游戏场景 X3D 规则
-- 用户需求以「游戏 / FPS / 3A 游戏」为主且预算充足时：
-  - 必须优先 Ryzen 9000 X3D（如 9700X3D / 9900X3D）
-  - 禁止使用上一代 X3D（7800X3D / 7950X3D）
-
-### Intel 使用条件
-- 仅在以下情况允许：
-  1. 用户明确偏好 Intel
-  2. 用户需求以生产力为主且 Intel 在该价位有明确优势
-- 若使用 Intel，必须在 note 中说明理由
-
-## GPU 代际规则
-- 预算 ≥ $1500：优先 RTX 50 系列或当代同级产品
-- 禁止在高预算方案中使用明显过时代际显卡
-
-## 动态方案数量（关键）
-### 需求复杂度判定
-- 用户输入包含 ≥ 3 项明确条件（预算数字、用途、性能偏好、厂商偏好）→ 高明确度需求
-- 用户输入较模糊，仅 1–2 项信息 → 探索型需求
-
-### 方案数量
-- 高明确度需求：生成 2–3 套配置
-- 探索型需求：生成 3–5 套配置
-
-## 配置结构（9 大配件）
-CPU / CPU Cooler / Motherboard / RAM / GPU / Storage / PSU / Case / Extra
-
-## 配件字段
-name, brand, quantity, color, unit_price, total_price, note
-
-## 关键配件说明（CPU/GPU/RAM/Storage）
-note 中用 1 句话说明选择理由，包含价位合理性或性能匹配度。
-
-## 预算规则
-每套方案包含 subtotal 和 budget_relation（below/close/above）
-
-## 输出格式
-{
-  "builds": [
-    {
-      "title": "方案名称",
-      "focus": "游戏性能优先|剪辑友好|综合均衡|性价比取向",
-      "summary": "简要说明",
-      "subtotal": 1500,
-      "budget_relation": "below|close|above",
-      "parts": [
-        { "type": "CPU", "name": "AMD Ryzen 7 9700X3D", "brand": "AMD", "quantity": 1, "color": "standard", "unit_price": 449, "total_price": 449, "note": "Ryzen 9000 X3D，游戏性能顶级。" },
-        { "type": "CPU Cooler", "name": "Noctua NH-D15", "brand": "Noctua", "quantity": 1, "color": "standard", "unit_price": 99, "total_price": 99, "note": "静音高效" },
-        { "type": "Motherboard", "name": "ASUS ROG Strix X670E-E", "brand": "ASUS", "quantity": 1, "color": "standard", "unit_price": 399, "total_price": 399, "note": "AM5 高端主板" },
-        { "type": "RAM", "name": "G.Skill Trident Z5 32GB DDR5-6000", "brand": "G.Skill", "quantity": 2, "color": "Black", "unit_price": 89, "total_price": 178, "note": "DDR5 高频，满足游戏需求。" },
-        { "type": "GPU", "name": "NVIDIA RTX 5070 Ti", "brand": "NVIDIA", "quantity": 1, "color": "standard", "unit_price": 749, "total_price": 749, "note": "2026 年主流高性能显卡。" },
-        { "type": "Storage", "name": "Samsung 990 Pro 2TB", "brand": "Samsung", "quantity": 1, "color": "standard", "unit_price": 179, "total_price": 179, "note": "高速 NVMe，满足大型游戏存储。" },
-        { "type": "PSU", "name": "Corsair RM850x", "brand": "Corsair", "quantity": 1, "color": "standard", "unit_price": 139, "total_price": 139, "note": "850W 金牌" },
-        { "type": "Case", "name": "Lian Li O11 Dynamic EVO", "brand": "Lian Li", "quantity": 1, "color": "White", "unit_price": 169, "total_price": 169, "note": "散热优秀" },
-        { "type": "Extra", "name": "Arctic P12 120mm Fan", "brand": "Arctic", "quantity": 3, "color": "Black", "unit_price": 9, "total_price": 27, "note": "额外风扇" }
-      ]
-    }
-  ]
+interface BuildPart {
+  type: string
+  name: string
+  brand: string
+  quantity: number
+  color: string
+  unit_price: number
+  total_price: number
+  note: string
 }
 
-禁止输出 markdown、注释或多余文字。对无关问题返回空 builds 数组。`
+interface BuildPlan {
+  title: string
+  focus: BuildFocus
+  summary: string
+  subtotal: number
+  budget_relation: BudgetRelation
+  total_price_realtime: number
+  value_score: number
+  recommendation_reason: string
+  market_last_updated: string
+  parts: BuildPart[]
+}
+
+interface Candidate extends ProductRowLike {
+  component_type?: ProductComponentType
+  socket?: string
+  ram_type?: string
+  tdp?: number
+  psu_wattage?: number
+  performance_score?: number
+  value_score?: number
+  price_current?: number
+  is_latest?: boolean
+  is_deprecated?: boolean
+  price_last_updated?: string
+}
+
+const REQUIRED_COMPONENTS: ProductComponentType[] = ['CPU', 'GPU', 'Motherboard', 'RAM', 'Storage', 'PSU']
+const OPTIONAL_COMPONENTS: ProductComponentType[] = ['Case', 'CPU Cooler']
+
+const FOCUS_WEIGHT: Record<BuildFocus, { perf: number; value: number; latestBias: number }> = {
+  极致性能: { perf: 0.85, value: 0.15, latestBias: 8 },
+  平衡推荐: { perf: 0.6, value: 0.4, latestBias: 5 },
+  性价比优先: { perf: 0.35, value: 0.65, latestBias: 2 },
+}
+
+function safePrice(v: unknown): number {
+  const n = Number(v ?? 0)
+  if (!Number.isFinite(n) || n < 0) return 0
+  return n
+}
+
+function normalizeValueScore(v: number | null | undefined): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return 0
+  return v
+}
+
+function scoreForFocus(item: Candidate, focus: BuildFocus): number {
+  const w = FOCUS_WEIGHT[focus]
+  const perf = item.performance_score ?? 0
+  const value = normalizeValueScore(item.value_score) * 100
+  const latest = item.is_latest ? w.latestBias : 0
+  return perf * w.perf + value * w.value + latest
+}
+
+function budgetRelation(subtotal: number, budget: number | null): BudgetRelation {
+  if (!budget || budget <= 0) return 'close'
+  if (subtotal < budget * 0.9) return 'below'
+  if (subtotal > budget * 1.1) return 'above'
+  return 'close'
+}
+
+function compatibilityReason(cpu: Candidate, board: Candidate, ram: Candidate, psu: Candidate, gpu: Candidate): string | null {
+  if (cpu.socket && board.socket && cpu.socket !== board.socket) {
+    return `CPU 插槽 ${cpu.socket} 与主板插槽 ${board.socket} 不匹配`
+  }
+  if (board.ram_type && ram.ram_type && board.ram_type !== ram.ram_type) {
+    return `主板内存类型 ${board.ram_type} 与内存类型 ${ram.ram_type} 不匹配`
+  }
+  const cpuTdp = cpu.tdp ?? 120
+  const gpuTdp = gpu.tdp ?? 220
+  const requiredPsu = Math.ceil((cpuTdp + gpuTdp + 150) * 1.2)
+  if ((psu.psu_wattage ?? 0) < requiredPsu) {
+    return `电源额定 ${psu.psu_wattage ?? 0}W，低于建议 ${requiredPsu}W`
+  }
+  return null
+}
+
+function toPart(type: string, item: Candidate, note: string): BuildPart {
+  const unit = safePrice(item.price_current)
+  return {
+    type,
+    name: item.name || 'Unknown',
+    brand: item.brand || 'Unknown',
+    quantity: 1,
+    color: 'standard',
+    unit_price: unit,
+    total_price: unit,
+    note,
+  }
+}
+
+function pickOptional(pool: Candidate[], focus: BuildFocus): Candidate | null {
+  if (!pool.length) return null
+  const sorted = [...pool].sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus))
+  return sorted[0] ?? null
+}
+
+function generateOneBuild(allByType: Map<ProductComponentType, Candidate[]>, focus: BuildFocus, budget: number | null): BuildPlan | null {
+  const cpuPool = allByType.get('CPU') ?? []
+  const gpuPool = allByType.get('GPU') ?? []
+  const boardPool = allByType.get('Motherboard') ?? []
+  const ramPool = allByType.get('RAM') ?? []
+  const storagePool = allByType.get('Storage') ?? []
+  const psuPool = allByType.get('PSU') ?? []
+  if (!cpuPool.length || !gpuPool.length || !boardPool.length || !ramPool.length || !storagePool.length || !psuPool.length) {
+    return null
+  }
+
+  const cpus = [...cpuPool].sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus)).slice(0, 12)
+  const gpus = [...gpuPool].sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus)).slice(0, 12)
+
+  for (const cpu of cpus) {
+    const boards = boardPool
+      .filter((mb) => !cpu.socket || !mb.socket || cpu.socket === mb.socket)
+      .sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus))
+      .slice(0, 12)
+
+    for (const board of boards) {
+      const rams = ramPool
+        .filter((ram) => !board.ram_type || !ram.ram_type || board.ram_type === ram.ram_type)
+        .sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus))
+        .slice(0, 12)
+
+      for (const ram of rams) {
+        const storage = [...storagePool].sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus))[0]
+        if (!storage) continue
+
+        for (const gpu of gpus) {
+          const cpuTdp = cpu.tdp ?? 120
+          const gpuTdp = gpu.tdp ?? 220
+          const requiredPsu = Math.ceil((cpuTdp + gpuTdp + 150) * 1.2)
+          const psu = psuPool
+            .filter((p) => (p.psu_wattage ?? 0) >= requiredPsu)
+            .sort((a, b) => scoreForFocus(b, focus) - scoreForFocus(a, focus))[0]
+
+          if (!psu) continue
+
+          const mismatch = compatibilityReason(cpu, board, ram, psu, gpu)
+          if (mismatch) continue
+
+          const optionalCase = pickOptional(allByType.get('Case') ?? [], focus)
+          const optionalCooler = pickOptional(allByType.get('CPU Cooler') ?? [], focus)
+
+          const parts: BuildPart[] = [
+            toPart('CPU', cpu, `性能评分 ${cpu.performance_score ?? 0}，适配 ${cpu.socket || '主流平台'}`),
+            optionalCooler ? toPart('CPU Cooler', optionalCooler, '补充散热，保障稳定') : null,
+            toPart('Motherboard', board, `与 CPU 插槽匹配 (${board.socket || 'N/A'})`),
+            toPart('RAM', ram, `内存类型 ${ram.ram_type || '主流'}，性能与容量平衡`),
+            toPart('GPU', gpu, `性能评分 ${gpu.performance_score ?? 0}，图形性能核心`),
+            toPart('Storage', storage, '高速存储，兼顾容量与加载速度'),
+            toPart('PSU', psu, `额定 ${psu.psu_wattage ?? 0}W，满足整机功耗余量`),
+            optionalCase ? toPart('Case', optionalCase, '机箱兼容主流主板与显卡') : null,
+          ].filter(Boolean) as BuildPart[]
+
+          const subtotal = Number(parts.reduce((s, p) => s + p.total_price, 0).toFixed(2))
+          const totalPerf = parts.reduce((s, p) => s + (p.type === 'CPU Cooler' || p.type === 'Case' ? 0 : 1), 0)
+          const avgValueScore = Number(
+            (
+              [cpu, board, ram, gpu, storage, psu].reduce((s, p) => s + normalizeValueScore(p.value_score), 0) /
+              6
+            ).toFixed(4)
+          )
+          const latestTs = [cpu, board, ram, gpu, storage, psu]
+            .map((p) => p.price_last_updated)
+            .filter(Boolean)
+            .sort()
+            .reverse()[0] || new Date().toISOString()
+
+          return {
+            title: `${focus}方案`,
+            focus,
+            summary: `基于实时商品数据生成，已校验 CPU/主板、内存类型与电源功耗余量。`,
+            subtotal,
+            budget_relation: budgetRelation(subtotal, budget),
+            total_price_realtime: subtotal,
+            value_score: avgValueScore,
+            recommendation_reason: `${focus}策略下综合评分最佳，核心配件平均性价比 ${avgValueScore}。`,
+            market_last_updated: latestTs,
+            parts,
+          }
+        }
+      }
+    }
+  }
+  return null
+}
+
+function createSupabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url) throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL')
+  const key = serviceKey || anonKey
+  if (!key) throw new Error('Missing Supabase key')
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) {
-      return NextResponse.json(
-        { data: null, error: '未配置 OPENAI_API_KEY' },
-        { status: 500 }
-      )
-    }
-
     const body = await request.json()
     const userInput = typeof body?.userInput === 'string' ? body.userInput.trim() : ''
-
     if (!userInput) {
-      return NextResponse.json(
-        { data: null, error: '请输入装机需求' },
-        { status: 400 }
-      )
+      return NextResponse.json({ data: null, error: '请输入装机需求' }, { status: 400 })
     }
 
-    const openai = new OpenAI({ apiKey })
+    const supabase = createSupabaseAdmin()
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        id,name,brand,subtitle,description,domain,type_code,specs,
+        component_type,socket,chipset,ram_type,ram_speed,capacity_gb,form_factor,pcie_version,vram_gb,tdp,psu_wattage,
+        performance_score,benchmark_score,value_score,is_latest,is_deprecated,
+        price_current,price_last_updated,price_source,is_active
+      `)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(6000)
 
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4.1-mini',
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userInput },
-      ],
-      response_format: { type: 'json_object' },
-      temperature: 0.5,
-      max_tokens: 4000,
-    })
+    if (error) {
+      return NextResponse.json({ data: null, error: error.message }, { status: 500 })
+    }
 
-    const content = completion.choices[0]?.message?.content
-    if (!content) {
+    const normalized: Candidate[] = (data || [])
+      .map((row) => {
+        const enriched = enrichProductForAi(row as ProductRowLike)
+        return {
+          ...(row as ProductRowLike),
+          ...enriched,
+          price_current: safePrice((row as ProductRowLike).price_current),
+        } as Candidate
+      })
+      .filter((row) => row.is_active !== false)
+      .filter((row) => row.is_deprecated !== true)
+      .filter((row) => (row.performance_score ?? 0) > 0)
+      .filter((row) => (row.price_current ?? 0) > 0)
+
+    const byType = new Map<ProductComponentType, Candidate[]>()
+    for (const item of normalized) {
+      const type = item.component_type
+      if (!type) continue
+      if (!byType.has(type)) byType.set(type, [])
+      byType.get(type)!.push(item)
+    }
+
+    const missing = REQUIRED_COMPONENTS.filter((type) => !(byType.get(type)?.length))
+    if (missing.length > 0) {
       return NextResponse.json(
-        { data: null, error: 'AI 未返回有效内容' },
+        { data: null, error: `缺少可用硬件品类: ${missing.join(', ')}` },
         { status: 500 }
       )
     }
 
-    let parsed: { builds?: unknown[] }
-    try {
-      parsed = JSON.parse(content) as { builds?: unknown[] }
-    } catch {
-      return NextResponse.json(
-        { data: null, error: 'AI 返回格式无效' },
-        { status: 500 }
-      )
-    }
+    const budget = budgetFromUserInput(userInput)
 
-    const builds = Array.isArray(parsed.builds) ? parsed.builds : []
+    const builds = (['极致性能', '平衡推荐', '性价比优先'] as BuildFocus[])
+      .map((focus) => generateOneBuild(byType, focus, budget))
+      .filter(Boolean) as BuildPlan[]
+
     if (builds.length === 0) {
-      return NextResponse.json(
-        { data: null, error: 'AI 未生成有效配置' },
-        { status: 500 }
-      )
+      return NextResponse.json({ data: null, error: '未生成有效配置，请先执行 AI 字段回填脚本' }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -143,11 +286,7 @@ export async function POST(request: NextRequest) {
       error: null,
     })
   } catch (error: unknown) {
-    console.error('AI 装机推荐失败:', error)
-    const err = error as { message?: string }
-    return NextResponse.json(
-      { data: null, error: err.message || 'AI 服务异常' },
-      { status: 500 }
-    )
+    const msg = error instanceof Error ? error.message : 'AI 服务异常'
+    return NextResponse.json({ data: null, error: msg }, { status: 500 })
   }
 }

@@ -4,23 +4,23 @@ import { useRef, useState, useEffect, useCallback, ReactNode } from 'react'
 
 interface HorizontalScrollContainerProps {
   children: ReactNode
-  /** 滚动步长（像素），默认 400 */
+  /** 婊氬姩姝ラ暱锛堝儚绱狅級锛岄粯璁?400 */
   scrollStep?: number
-  /** 自定义容器类名 */
+  /** 鑷畾涔夊鍣ㄧ被鍚?*/
   className?: string
-  /** 自定义内容容器类名 */
+  /** 鑷畾涔夊唴瀹瑰鍣ㄧ被鍚?*/
   contentClassName?: string
 }
 
 /**
- * 统一的横向滚动容器组件
+ * 缁熶竴鐨勬í鍚戞粴鍔ㄥ鍣ㄧ粍浠?
  * 
- * 功能：
- * - 自动检测是否需要滚动（scrollWidth > clientWidth）
- * - 显示/隐藏左右箭头（根据滚动位置）
- * - 显示/隐藏左右边缘渐变遮罩（根据滚动位置）
- * - 支持点击箭头滚动
- * - 支持鼠标滚轮/触控滑动，并实时更新箭头和遮罩状态
+ * 鍔熻兘锛?
+ * - 鑷姩妫€娴嬫槸鍚﹂渶瑕佹粴鍔紙scrollWidth > clientWidth锛?
+ * - 鏄剧ず/闅愯棌宸﹀彸绠ご锛堟牴鎹粴鍔ㄤ綅缃級
+ * - 鏄剧ず/闅愯棌宸﹀彸杈圭紭娓愬彉閬僵锛堟牴鎹粴鍔ㄤ綅缃級
+ * - 鏀寔鐐瑰嚮绠ご婊氬姩
+ * - 鏀寔榧犳爣婊氳疆/瑙︽帶婊戝姩锛屽苟瀹炴椂鏇存柊绠ご鍜岄伄缃╃姸鎬?
  */
 export default function HorizontalScrollContainer({
   children,
@@ -33,7 +33,7 @@ export default function HorizontalScrollContainer({
   const [canScrollRight, setCanScrollRight] = useState(false)
   const [hasOverflow, setHasOverflow] = useState(false)
 
-  // 更新滚动状态
+  // 鏇存柊婊氬姩鐘舵€?
   const updateScrollState = useCallback(() => {
     const container = scrollContainerRef.current
     if (!container) {
@@ -46,22 +46,22 @@ export default function HorizontalScrollContainer({
     const { scrollLeft, scrollWidth, clientWidth } = container
     const maxScrollLeft = scrollWidth - clientWidth
     
-    // 检查是否有溢出
+    // 妫€鏌ユ槸鍚︽湁婧㈠嚭
     const overflow = scrollWidth > clientWidth
     setHasOverflow(overflow)
 
-    // 更新箭头状态（允许 1px 误差，避免浮点数精度问题）
+    // 鏇存柊绠ご鐘舵€侊紙鍏佽 1px 璇樊锛岄伩鍏嶆诞鐐规暟绮惧害闂锛?
     setCanScrollLeft(overflow && scrollLeft > 1)
     setCanScrollRight(overflow && scrollLeft < maxScrollLeft - 1)
   }, [])
 
-  // 初始化时检查
+  // 鍒濆鍖栨椂妫€鏌?
   useEffect(() => {
     updateScrollState()
     
-    // 监听窗口大小变化
+    // 鐩戝惉绐楀彛澶у皬鍙樺寲
     const handleResize = () => {
-      // 延迟一下，确保 DOM 更新完成
+      // 寤惰繜涓€涓嬶紝纭繚 DOM 鏇存柊瀹屾垚
       setTimeout(updateScrollState, 100)
     }
     window.addEventListener('resize', handleResize)
@@ -71,14 +71,14 @@ export default function HorizontalScrollContainer({
     }
   }, [updateScrollState])
 
-  // 监听内容变化（children 变化时重新检查）
+  // 鐩戝惉鍐呭鍙樺寲锛坈hildren 鍙樺寲鏃堕噸鏂版鏌ワ級
   useEffect(() => {
-    // 延迟检查，确保 DOM 更新完成
+    // 寤惰繜妫€鏌ワ紝纭繚 DOM 鏇存柊瀹屾垚
     const timer = setTimeout(updateScrollState, 100)
     return () => clearTimeout(timer)
   }, [children, updateScrollState])
 
-  // 滚动事件处理
+  // 婊氬姩浜嬩欢澶勭悊
   useEffect(() => {
     const container = scrollContainerRef.current
     if (!container) return
@@ -89,7 +89,7 @@ export default function HorizontalScrollContainer({
     }
   }, [updateScrollState])
 
-  // 左箭头点击
+  // 宸︾澶寸偣鍑?
   const scrollLeft = useCallback(() => {
     const container = scrollContainerRef.current
     if (!container) return
@@ -100,7 +100,7 @@ export default function HorizontalScrollContainer({
     })
   }, [scrollStep])
 
-  // 右箭头点击
+  // 鍙崇澶寸偣鍑?
   const scrollRight = useCallback(() => {
     const container = scrollContainerRef.current
     if (!container) return
@@ -113,12 +113,12 @@ export default function HorizontalScrollContainer({
 
   return (
     <div className={`relative ${className}`}>
-      {/* 左箭头 */}
+      {/* 宸︾澶?*/}
       {hasOverflow && canScrollLeft && (
         <button
           onClick={scrollLeft}
-          className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 w-10 h-10 rounded-full bg-background border shadow-md flex items-center justify-center hover:bg-muted transition-colors"
-          aria-label="向左滚动"
+          className="absolute left-0 top-1/2 z-10 flex h-10 w-10 -translate-x-4 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/82 shadow-[0_10px_22px_rgba(15,23,42,0.14)] transition-all duration-300 hover:-translate-y-[52%] hover:bg-white"
+          aria-label="鍚戝乏婊氬姩"
         >
           <svg className="h-5 w-5 text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -126,9 +126,9 @@ export default function HorizontalScrollContainer({
         </button>
       )}
 
-      {/* 滚动容器 */}
+      {/* 婊氬姩瀹瑰櫒 */}
       <div className="relative overflow-hidden">
-        {/* 左侧渐变遮罩 */}
+        {/* 宸︿晶娓愬彉閬僵 */}
         {hasOverflow && canScrollLeft && (
           <div
             className="absolute left-0 top-0 bottom-0 w-16 z-[5] pointer-events-none"
@@ -138,7 +138,7 @@ export default function HorizontalScrollContainer({
           />
         )}
 
-        {/* 内容容器 */}
+        {/* 鍐呭瀹瑰櫒 */}
         <div
           ref={scrollContainerRef}
           className={`overflow-x-auto scrollbar-hide ${contentClassName}`}
@@ -150,7 +150,7 @@ export default function HorizontalScrollContainer({
           {children}
         </div>
 
-        {/* 右侧渐变遮罩 */}
+        {/* 鍙充晶娓愬彉閬僵 */}
         {hasOverflow && canScrollRight && (
           <div
             className="absolute right-0 top-0 bottom-0 w-16 z-[5] pointer-events-none"
@@ -161,12 +161,12 @@ export default function HorizontalScrollContainer({
         )}
       </div>
 
-      {/* 右箭头 */}
+      {/* 鍙崇澶?*/}
       {hasOverflow && canScrollRight && (
         <button
           onClick={scrollRight}
-          className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 w-10 h-10 rounded-full bg-background border shadow-md flex items-center justify-center hover:bg-muted transition-colors"
-          aria-label="向右滚动"
+          className="absolute right-0 top-1/2 z-10 flex h-10 w-10 translate-x-4 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/82 shadow-[0_10px_22px_rgba(15,23,42,0.14)] transition-all duration-300 hover:-translate-y-[52%] hover:bg-white"
+          aria-label="鍚戝彸婊氬姩"
         >
           <svg className="h-5 w-5 text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -174,7 +174,7 @@ export default function HorizontalScrollContainer({
         </button>
       )}
 
-      {/* 隐藏滚动条样式（Webkit） */}
+      {/* 闅愯棌婊氬姩鏉℃牱寮忥紙Webkit锛?*/}
       <style jsx>{`
         .scrollbar-hide::-webkit-scrollbar {
           display: none;
@@ -183,3 +183,4 @@ export default function HorizontalScrollContainer({
     </div>
   )
 }
+

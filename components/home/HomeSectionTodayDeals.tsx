@@ -11,6 +11,8 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Timer, ArrowRight } from 'lucide-react'
 import HorizontalScrollContainer from '@/components/ui/HorizontalScrollContainer'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { withLanguageQuery } from '@/utils/i18n/common'
 
 type DataState = 'loading' | 'ready' | 'error'
 
@@ -36,90 +38,92 @@ interface HomeSectionTodayDealsProps extends HomeSectionProps {
   maxItems?: number
 }
 
-/**
- * 今日特价模块
- * 必须显示：商品图、商品名、原价/折后价、折扣badge
- * 不显示"已售"
- */
-export default function HomeSectionTodayDeals({ 
-  enabled = true, 
+export default function HomeSectionTodayDeals({
+  enabled = true,
   className,
-  maxItems = 6 
+  maxItems = 6,
 }: HomeSectionTodayDealsProps) {
+  const { language, t } = useI18n()
   const [deals, setDeals] = useState<FeaturedDeal[]>([])
   const [dataState, setDataState] = useState<DataState>('loading')
 
-  // 如果模块被禁用，不渲染
-
-  // 加载数据
   useEffect(() => {
     if (!enabled) return
+
+    let cancelled = false
 
     async function loadData() {
       try {
         setDataState('loading')
         setDeals([])
-        
-        const url = `/api/home/daily-deals?limit=${maxItems}`
-        const response = await fetch(url, { cache: 'no-store' })
+
+        const response = await fetch(withLanguageQuery(`/api/home/daily-deals?limit=${maxItems}`, language), {
+          cache: 'no-store',
+        })
         const result = await response.json()
 
-        // 唯一数据源：API 已按 getTodayDeals({ limit: maxItems }) 返回，禁止 slice/filter/重新算价
-        if (response.ok && result.data && Array.isArray(result.data)) {
-          const validDeals = result.data.map((deal: any) => ({
-            id: deal.id,
-            product_id: deal.product_id,
-            product: deal.product,
-            original_price: deal.original_price,
-            deal_price: deal.deal_price,
-            discount_percent: deal.discount_percent,
-            saved_amount: deal.saved_amount,
-            is_active: deal.is_active ?? true,
-            sort_order: deal.sort_order ?? 0,
-          }))
+        if (!cancelled && Array.isArray(result?.data)) {
+          const validDeals = result.data
+            .filter((deal: any) => deal?.product?.id)
+            .map((deal: any) => ({
+              id: deal.id,
+              product_id: deal.product_id,
+              product: deal.product,
+              original_price: deal.original_price ?? 0,
+              deal_price: deal.deal_price ?? 0,
+              discount_percent: deal.discount_percent ?? 0,
+              saved_amount: deal.saved_amount ?? 0,
+              is_active: deal.is_active ?? true,
+              sort_order: deal.sort_order ?? 0,
+            }))
           setDeals(validDeals)
           setDataState('ready')
-        } else {
-          console.log('[HomeSectionTodayDeals] API 返回异常:', result)
+        } else if (!cancelled) {
           setDeals([])
           setDataState('ready')
         }
       } catch (error) {
-        console.error('[HomeSectionTodayDeals] 加载数据失败:', error)
-        setDeals([])
-        setDataState('error')
+        console.error('[HomeSectionTodayDeals] load failed:', error)
+        if (!cancelled) {
+          setDeals([])
+          setDataState('error')
+        }
       }
     }
 
     loadData()
-  }, [enabled, maxItems])
+
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, language, maxItems])
 
   if (!enabled) return null
 
   return (
-    <section className={`py-8 bg-background ${className || ''}`}>
+    <section className={`bg-background py-10 ${className || ''}`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Card>
+        <Card className="apple-panel reveal-up">
           <CardHeader className="pb-4">
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CardTitle className="text-xl font-semibold">
-                    <Link href="/deals/today" className="hover:text-primary transition-colors">
-                      今日特价
+                  <CardTitle className="text-2xl font-semibold">
+                    <Link href="/deals/today" className="transition-colors hover:text-primary">
+                      {t('home.today.title', '今日特价')}
                     </Link>
                   </CardTitle>
-                  <Badge variant="destructive" className="gap-1">
+                  <Badge variant="destructive" className="gap-1 rounded-full">
                     <Timer className="h-3 w-3" />
-                    限时
+                    {t('home.today.badge', '限时')}
                   </Badge>
                 </div>
-                <CardDescription>限时优惠，不容错过</CardDescription>
+                <CardDescription>{t('home.today.subtitle', '限时优惠，不容错过')}</CardDescription>
               </div>
               {dataState === 'ready' && deals.length > 0 && (
                 <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
                   <Link href="/deals/today" className="gap-1">
-                    查看更多
+                    {t('common.viewMore', '查看更多')}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -128,12 +132,11 @@ export default function HomeSectionTodayDeals({
           </CardHeader>
           <CardContent>
             <HorizontalScrollContainer>
-              <div className="flex gap-4" style={{ minWidth: 'fit-content' }}>
+              <div className="flex gap-5" style={{ minWidth: 'fit-content' }}>
                 {dataState === 'loading' ? (
-                  // 加载骨架屏 - 6 个占位
                   Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[calc((100%-16px)/2)] sm:w-[calc((100%-32px)/3)] lg:w-[280px] space-y-3">
-                      <Skeleton className="aspect-[4/3] w-full rounded-lg" />
+                    <div key={i} className="w-[calc((100%-16px)/2)] flex-shrink-0 space-y-3 sm:w-[calc((100%-32px)/3)] lg:w-[280px]">
+                      <Skeleton className="aspect-[4/3] w-full rounded-xl" />
                       <Skeleton className="h-4 w-3/4" />
                       <Skeleton className="h-4 w-1/2" />
                       <Skeleton className="h-8 w-full" />
@@ -141,17 +144,17 @@ export default function HomeSectionTodayDeals({
                   ))
                 ) : dataState === 'error' ? (
                   <div className="w-full flex-shrink-0">
-                    <Card className="border-destructive/50 bg-destructive/5">
+                    <Card className="border-destructive/35 bg-destructive/5">
                       <CardContent className="py-6 text-center">
-                        <p className="text-muted-foreground text-sm">加载失败，请稍后重试</p>
+                        <p className="text-muted-foreground text-sm">{t('common.loadFailedRetry', '加载失败，请稍后重试')}</p>
                       </CardContent>
                     </Card>
                   </div>
-                ) : dataState === 'ready' && deals.length === 0 ? (
+                ) : deals.length === 0 ? (
                   <div className="w-full flex-shrink-0">
                     <Card className="bg-muted/30">
                       <CardContent className="py-6 text-center">
-                        <p className="text-muted-foreground text-sm">暂无特价商品，敬请期待</p>
+                        <p className="text-muted-foreground text-sm">{t('home.today.empty', '暂无特价商品，敬请期待')}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -159,9 +162,9 @@ export default function HomeSectionTodayDeals({
                   deals.map((deal) => {
                     const product = deal.product
                     if (!product) return null
-                    
+
                     return (
-                      <div key={deal.id} className="flex-shrink-0 w-[calc((100%-16px)/2)] sm:w-[calc((100%-32px)/3)] lg:w-[280px]">
+                      <div key={deal.id} className="w-[calc((100%-16px)/2)] flex-shrink-0 reveal-up sm:w-[calc((100%-32px)/3)] lg:w-[280px]">
                         <TodayDealCard
                           id={product.id}
                           name={product.name}

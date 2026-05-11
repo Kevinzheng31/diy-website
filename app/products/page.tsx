@@ -3,9 +3,11 @@
 import { Suspense, useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import ProductCard from '@/components/ProductCard'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { transformProduct, NormalizedProduct } from '@/types/product'
 import type { Category, ProductDomain } from '@/types/category'
 import { getCategoriesForNavigation, type NavCategoryGroup } from '@/lib/data/categories'
+import { withLanguageQuery } from '@/utils/i18n/common'
 import { PRODUCT_DOMAINS } from '@/types/category'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -85,6 +87,19 @@ interface ProductFilterParams {
   sort: string          // 排序参数（如 'new' 表示新品上市）
 }
 
+interface HomeRecommendBuildItem {
+  id: string
+  title?: string
+  subtitle?: string | null
+  cover_image?: string | null
+  price?: number | null
+  price_current?: number | null
+  price_original?: number | null
+  is_active?: boolean | null
+  updated_at?: string | null
+  spec?: Record<string, unknown> | null
+}
+
 /**
  * 从 URL 参数解析筛选条件
  */
@@ -148,6 +163,88 @@ function buildApiUrl(params: ProductFilterParams): string {
   return queryString ? `/api/products?${queryString}` : '/api/products'
 }
 
+function shouldUseBuildDataSource(params: ProductFilterParams): boolean {
+  if (params.domain === 'part' || params.domain === 'peripheral') {
+    return false
+  }
+
+  if (params.scenario && SCENARIO_MAP[params.scenario]) {
+    return true
+  }
+
+  if (params.domain === 'build') {
+    return true
+  }
+
+  if (params.categories.length === 0) {
+    return false
+  }
+
+  const hasBuildCategory = params.categories.some(isBuildCategory)
+  const hasNonBuildCategory = params.categories.some((slug) => !isBuildCategory(slug))
+  return hasBuildCategory && !hasNonBuildCategory
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function mapBuildToProduct(item: HomeRecommendBuildItem): NormalizedProduct {
+  const spec = item.spec && typeof item.spec === 'object' && !Array.isArray(item.spec)
+    ? (item.spec as Record<string, unknown>)
+    : {}
+
+  const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : '未命名整机方案'
+  const categoryName = typeof spec._category_name === 'string' && spec._category_name.trim()
+    ? spec._category_name.trim()
+    : (typeof spec._category_slug === 'string' && spec._category_slug.trim() ? spec._category_slug.trim() : '整机配置')
+
+  const currentPrice =
+    toFiniteNumber(item.price_current) ??
+    toFiniteNumber(spec._price_current) ??
+    toFiniteNumber(item.price) ??
+    0
+
+  const originalPrice =
+    toFiniteNumber(item.price_original) ??
+    toFiniteNumber(spec._price_original) ??
+    currentPrice
+
+  const isActive = item.is_active !== false
+
+  return {
+    id: item.id,
+    name: title,
+    subtitle: typeof item.subtitle === 'string' ? item.subtitle : '',
+    brand: '整机方案',
+    category: categoryName,
+    categorySlug: typeof spec._category_slug === 'string' ? spec._category_slug : '',
+    productDomain: 'build',
+    image: typeof item.cover_image === 'string' && item.cover_image.trim() ? item.cover_image : '/images/placeholder.png',
+    images: typeof item.cover_image === 'string' && item.cover_image.trim()
+      ? [item.cover_image]
+      : ['/images/placeholder.png'],
+    originalPrice,
+    currentPrice,
+    stock: isActive ? 1 : 0,
+    status: isActive ? 'ON_SALE' : 'OFF_SALE',
+    derived_status: isActive ? 'ON_SALE' : 'OFF_SALE',
+    badge: undefined,
+    isDeal: originalPrice > currentPrice && originalPrice > 0,
+    description: typeof item.subtitle === 'string' ? item.subtitle : '',
+    features: [],
+    specs: {},
+    relatedProducts: [],
+  }
+}
+
 /**
  * 构建页面 URL
  */
@@ -203,6 +300,7 @@ const DOMAIN_CONFIG: Record<ProductDomain, { label: string; icon: LucideIcon }> 
 function ProductsContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { language } = useI18n()
   
   const [products, setProducts] = useState<NormalizedProduct[]>([])
   const [navGroups, setNavGroups] = useState<NavCategoryGroup[]>([])
@@ -240,10 +338,57 @@ function ProductsContent() {
       try {
         setLoading(true)
         setError(null)
-        
-        const apiUrl = buildApiUrl(currentParams)
+
+        if (shouldUseBuildDataSource(currentParams)) {
+          const response = await fetch(withLanguageQuery('/api/home/recommend-builds', language), { cache: 'no-store' })
+          const result = await response.json()
+
+          if (result.error) {
+            throw new Error(result.error.message || result.error || '获取整机方案数据失败')
+          }
+
+          const rawItems: HomeRecommendBuildItem[] = Array.isArray(result.data) ? result.data : []
+          const activeItems = rawItems.filter((item) => item.is_active !== false)
+
+          const selectedBuildCategories = currentParams.scenario && SCENARIO_MAP[currentParams.scenario]
+            ? [SCENARIO_MAP[currentParams.scenario].buildCategory]
+            : currentParams.categories.filter(isBuildCategory)
+
+          const categoryFilteredItems = selectedBuildCategories.length === 0
+            ? activeItems
+            : activeItems.filter((item) => {
+              const spec = item.spec && typeof item.spec === 'object' && !Array.isArray(item.spec)
+                ? (item.spec as Record<string, unknown>)
+                : {}
+              const categorySlug = typeof spec._category_slug === 'string' ? spec._category_slug : ''
+              return selectedBuildCategories.includes(categorySlug)
+            })
+
+          const minPrice = currentParams.minPrice ? Number(currentParams.minPrice) : null
+          const maxPrice = currentParams.maxPrice ? Number(currentParams.maxPrice) : null
+          const priceFilteredItems = categoryFilteredItems.filter((item) => {
+            const spec = item.spec && typeof item.spec === 'object' && !Array.isArray(item.spec)
+              ? (item.spec as Record<string, unknown>)
+              : {}
+
+            const currentPrice =
+              toFiniteNumber(item.price_current) ??
+              toFiniteNumber(spec._price_current) ??
+              toFiniteNumber(item.price) ??
+              0
+
+            if (minPrice !== null && Number.isFinite(minPrice) && currentPrice < minPrice) return false
+            if (maxPrice !== null && Number.isFinite(maxPrice) && currentPrice > maxPrice) return false
+            return true
+          })
+
+          setProducts(priceFilteredItems.map(mapBuildToProduct))
+          return
+        }
+
+        const apiUrl = withLanguageQuery(buildApiUrl(currentParams), language)
         console.log('[Products] 请求 API:', apiUrl)
-        
+
         const response = await fetch(apiUrl, { cache: 'no-store' })
         const result = await response.json()
 
@@ -268,7 +413,7 @@ function ProductsContent() {
     }
 
     fetchProducts()
-  }, [searchParams]) // 依赖 searchParams，URL 变化时重新请求
+  }, [searchParams, language]) // 依赖 searchParams，URL 变化时重新请求
 
   // 处理分类筛选
   const handleCategoryToggle = useCallback((slug: string) => {
@@ -385,6 +530,7 @@ function ProductsContent() {
   const displayProducts = isScenarioMode 
     ? products.slice(0, SCENARIO_MAX_ITEMS)
     : products
+  const usingBuildDataSource = shouldUseBuildDataSource(currentParams)
 
   return (
     <div className="min-h-screen bg-background">
@@ -789,7 +935,7 @@ function ProductsContent() {
                         originalPrice={product.originalPrice}
                         currentPrice={product.currentPrice}
                         badge={product.badge}
-                        link={`/products/${product.id}`}
+                        link={usingBuildDataSource ? `/builds/${product.id}` : `/products/${product.id}`}
                         stock={product.stock}
                         status={product.status || 'active'}
                         derived_status={product.derived_status}

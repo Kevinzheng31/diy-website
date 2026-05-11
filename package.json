@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "ai:backfill": "tsc scripts/backfill-product-ai-fields.ts --target ES2020 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir scripts/.tmp && node scripts/.tmp/scripts/backfill-product-ai-fields.js",
+    "ai:fix-mb-psu": "tsc scripts/fix-ai-missing-mb-psu.ts --target ES2020 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir scripts/.tmp && node scripts/.tmp/fix-ai-missing-mb-psu.js",
     "favicon": "node scripts/generate-favicons.mjs",
     "pwa-icons": "node scripts/generate-pwa-icons.mjs",
-    "db:fix-products": "node scripts/run-products-visibility-fix.mjs"
+    "db:fix-products": "node scripts/run-products-visibility-fix.mjs",
+    "db:fix-site-settings": "node scripts/run-site-settings-fix.mjs"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.3",

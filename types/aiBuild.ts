@@ -35,6 +35,14 @@ export interface AiBuildItem {
   summary: string
   /** 整机总价（USD） */
   subtotal: number
+  /** 实时总价（USD） */
+  total_price_realtime?: number
+  /** 平均性价比分数 */
+  value_score?: number
+  /** 推荐原因 */
+  recommendation_reason?: string
+  /** 市场价格最新更新时间 */
+  market_last_updated?: string
   /** 与用户预算的关系 */
   budget_relation: BudgetRelation
   /** 9 大配件列表 */

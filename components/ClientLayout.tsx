@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { Component, ReactNode } from 'react'
 import Header from '@/components/Header'
@@ -8,6 +8,7 @@ import { CartProvider } from '@/store/cartStore'
 import { AuthProvider } from '@/store/authStore'
 import { OrderProvider } from '@/store/orderStore'
 import { ToastProvider } from '@/components/Toast/ToastContext'
+import { LanguageProvider } from '@/components/i18n'
 
 interface ClientLayoutProps {
   children: ReactNode
@@ -18,11 +19,7 @@ interface ErrorBoundaryState {
   error: Error | null
 }
 
-// 【架构修复】使用 React 内置错误边界，防止 Provider 初始化失败导致整个应用崩溃
-class ClientLayoutErrorBoundary extends Component<
-  { children: ReactNode },
-  ErrorBoundaryState
-> {
+class ClientLayoutErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
   constructor(props: { children: ReactNode }) {
     super(props)
     this.state = { hasError: false, error: null }
@@ -39,18 +36,18 @@ class ClientLayoutErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="flex min-h-screen items-center justify-center bg-background">
           <div className="text-center">
             <div className="flex justify-center mb-6">
               <BrandLogo variant="full" />
             </div>
-            <h2 className="text-2xl font-bold text-red-600 mb-4">应用初始化失败</h2>
-            <p className="text-gray-600 mb-4">{this.state.error?.message || '未知错误'}</p>
+            <h2 className="mb-4 text-2xl font-bold text-red-600">Application initialization failed</h2>
+            <p className="mb-4 text-muted-foreground">{this.state.error?.message || 'Unknown error'}</p>
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              className="rounded-full bg-primary px-5 py-2 text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              重新加载
+              Reload
             </button>
           </div>
         </div>
@@ -65,18 +62,19 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
   return (
     <ClientLayoutErrorBoundary>
       <AuthProvider>
-        <OrderProvider>
-          <CartProvider>
-            <ToastProvider>
-              <HomeRefreshProvider>
-                <Header />
-                {children}
-              </HomeRefreshProvider>
-            </ToastProvider>
-          </CartProvider>
-        </OrderProvider>
+        <LanguageProvider>
+          <OrderProvider>
+            <CartProvider>
+              <ToastProvider>
+                <HomeRefreshProvider>
+                  <Header />
+                  {children}
+                </HomeRefreshProvider>
+              </ToastProvider>
+            </CartProvider>
+          </OrderProvider>
+        </LanguageProvider>
       </AuthProvider>
     </ClientLayoutErrorBoundary>
   )
 }
-

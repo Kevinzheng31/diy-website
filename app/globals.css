@@ -2,57 +2,217 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================
-   UI 设计规范 - 语义化颜色系统
-   ============================================ */
-
 :root {
-  /* 基础颜色变量 */
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-  
-  /* 语义化文字颜色 - 确保对比度 ≥ 4.5:1 */
-  --text-primary: #111827;        /* 主要文字，对比度 16.6:1 */
-  --text-secondary: #374151;       /* 次要文字，对比度 7.1:1 */
-  --text-muted: #6B7280;          /* 弱化文字，对比度 4.5:1 */
-  --text-disabled: #9CA3AF;       /* 禁用文字，对比度 3.1:1 */
-  
-  /* 特殊背景上的文字颜色 */
-  --text-on-surface: #111827;     /* 在表面背景上的文字 */
-  --text-on-dark: #FFFFFF;         /* 在深色背景上的文字，对比度 21:1 */
-  --text-on-image: #FFFFFF;        /* 在图片上的文字（配合遮罩使用） */
-  
-  /* 表面/背景颜色 */
-  --surface-base: #FFFFFF;          /* 基础表面（白色） */
-  --surface-variant: #F9FAFB;      /* 变体表面（浅灰） */
-  --surface-elevated: #FFFFFF;     /* 提升表面（卡片） */
-  --surface-overlay: rgba(0, 0, 0, 0.5); /* 遮罩层 */
-  
-  /* 遮罩颜色 - 用于图片文字 */
-  --overlay-dark: rgba(0, 0, 0, 0.55);   /* 深色遮罩（55% 黑色） */
-  --overlay-darker: rgba(0, 0, 0, 0.7);   /* 更深遮罩 */
-  --overlay-light: rgba(0, 0, 0, 0.3);    /* 浅色遮罩 */
+  --background: 210 20% 99%;
+  --foreground: 222 25% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 25% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 25% 11%;
+  --primary: 214 88% 46%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 22% 96%;
+  --secondary-foreground: 222 25% 18%;
+  --muted: 210 20% 95%;
+  --muted-foreground: 215 13% 45%;
+  --accent: 210 20% 95%;
+  --accent-foreground: 222 25% 18%;
+  --destructive: 0 72% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 210 18% 88%;
+  --input: 210 18% 88%;
+  --ring: 214 88% 46%;
+  --chart-1: 214 88% 46%;
+  --chart-2: 199 89% 48%;
+  --chart-3: 220 14% 22%;
+  --chart-4: 212 19% 84%;
+  --chart-5: 222 22% 94%;
+
+  --radius: 0.9rem;
+  --radius-sm: 0.65rem;
+  --radius-xs: 0.5rem;
+
+  --shadow-soft: 0 8px 28px rgba(17, 24, 39, 0.07);
+  --shadow-lift: 0 16px 40px rgba(17, 24, 39, 0.12);
+  --surface-subtle: rgba(255, 255, 255, 0.72);
+
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-base: 320ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-    
-    /* 暗色模式下的文字颜色调整 */
-    --text-primary: #F9FAFB;
-    --text-secondary: #E5E7EB;
-    --text-muted: #D1D5DB;
-    --text-on-surface: #F9FAFB;
-    --surface-base: #111827;
-    --surface-variant: #1F2937;
-    --surface-elevated: #374151;
+.dark {
+  --background: 222 30% 8%;
+  --foreground: 210 30% 96%;
+  --card: 222 24% 11%;
+  --card-foreground: 210 30% 96%;
+  --popover: 222 24% 11%;
+  --popover-foreground: 210 30% 96%;
+  --primary: 214 88% 56%;
+  --primary-foreground: 222 30% 10%;
+  --secondary: 220 18% 18%;
+  --secondary-foreground: 210 30% 96%;
+  --muted: 220 16% 17%;
+  --muted-foreground: 214 12% 68%;
+  --accent: 220 16% 17%;
+  --accent-foreground: 210 30% 96%;
+  --destructive: 0 70% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 218 14% 22%;
+  --input: 218 14% 22%;
+  --ring: 214 88% 56%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image: radial-gradient(circle at 15% -20%, rgba(152, 192, 255, 0.22) 0%, transparent 46%), radial-gradient(circle at 90% 0%, rgba(226, 236, 255, 0.45) 0%, transparent 42%);
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+  }
+
+  a,
+  button,
+  input,
+  textarea,
+  select {
+    transition: color var(--dur-fast) var(--ease-premium), background-color var(--dur-fast) var(--ease-premium), border-color var(--dur-fast) var(--ease-premium), box-shadow var(--dur-base) var(--ease-premium), transform var(--dur-base) var(--ease-premium);
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.25);
   }
 }
 
-@keyframes fade-in {
+@layer components {
+  .section-title {
+    @apply text-foreground font-semibold tracking-tight;
+  }
+
+  .section-subtitle {
+    @apply text-muted-foreground;
+  }
+
+  .form-input {
+    @apply bg-white/95 text-foreground border-border rounded-[0.8rem] transition-all;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .form-input::placeholder {
+    @apply text-muted-foreground;
+  }
+
+  .form-input:focus,
+  .form-input:focus-visible {
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.16), var(--shadow-soft);
+  }
+
+  .action-button {
+    @apply inline-flex items-center justify-center rounded-full px-4 text-sm font-medium;
+    min-height: 2.5rem;
+    transition: transform var(--dur-base) var(--ease-premium), box-shadow var(--dur-base) var(--ease-premium), background-color var(--dur-fast) var(--ease-premium);
+  }
+
+  .action-button-primary {
+    @apply bg-primary text-primary-foreground;
+    box-shadow: 0 6px 20px rgba(0, 102, 255, 0.2);
+  }
+
+  .action-button-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 30px rgba(0, 102, 255, 0.24);
+  }
+
+  .action-button-secondary {
+    @apply bg-secondary text-secondary-foreground border border-border;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+
+  .action-button-secondary:hover:not(:disabled) {
+    @apply bg-accent;
+    transform: translateY(-1px);
+  }
+
+  .action-button:disabled {
+    @apply opacity-55 cursor-not-allowed;
+    transform: none;
+  }
+
+  .image-overlay {
+    position: relative;
+  }
+
+  .image-overlay::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(17, 24, 39, 0.6) 0%, rgba(17, 24, 39, 0.15) 58%, transparent 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .image-overlay-content {
+    position: relative;
+    z-index: 2;
+  }
+
+  .glass-nav {
+    background: color-mix(in srgb, white 72%, transparent);
+    backdrop-filter: saturate(175%) blur(16px);
+    -webkit-backdrop-filter: saturate(175%) blur(16px);
+  }
+
+  .apple-panel {
+    @apply border border-white/70;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.95), rgba(248, 250, 252, 0.86));
+    box-shadow: var(--shadow-soft);
+  }
+
+  .apple-hover-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@layer utilities {
+  .reveal-up {
+    animation: reveal-up 680ms var(--ease-premium) both;
+  }
+
+  .page-enter {
+    animation: page-enter 700ms var(--ease-premium) both;
+  }
+
+  .stagger-1 {
+    animation-delay: 70ms;
+  }
+
+  .stagger-2 {
+    animation-delay: 140ms;
+  }
+
+  .stagger-3 {
+    animation-delay: 210ms;
+  }
+}
+
+@keyframes reveal-up {
   from {
     opacity: 0;
     transform: translateY(20px);
@@ -63,791 +223,32 @@
   }
 }
 
-.animate-fade-in {
-  animation: fade-in 0.8s ease-out;
-}
-
-.animate-fade-in-delay {
-  animation: fade-in 1s ease-out 0.2s both;
-}
-
-@keyframes slide-in-right {
+@keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateX(100%);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0);
   }
 }
 
-.animate-slide-in-right {
-  animation: slide-in-right 0.3s ease-out;
-}
-
-/* 价格滑块样式 */
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-track {
-  background: #e5e7eb;
-  height: 8px;
-  border-radius: 4px;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  background: #2563eb;
-  height: 20px;
-  width: 20px;
-  border-radius: 50%;
-  margin-top: -6px;
-  transition: background 0.2s;
-}
-
-input[type="range"]::-webkit-slider-thumb:hover {
-  background: #1d4ed8;
-}
-
-input[type="range"]::-moz-range-track {
-  background: #e5e7eb;
-  height: 8px;
-  border-radius: 4px;
-}
-
-input[type="range"]::-moz-range-thumb {
-  background: #2563eb;
-  height: 20px;
-  width: 20px;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-input[type="range"]::-moz-range-thumb:hover {
-  background: #1d4ed8;
-}
-
-/* 特惠商品卡片动画效果 - 炫酷渐变流动边框 */
-@keyframes gradient-border {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes pulse-glow {
-  0% {
-    box-shadow: 0 0 0 rgba(236, 72, 153, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 12px rgba(236, 72, 153, 0.9);
-  }
-  100% {
-    box-shadow: 0 0 0 rgba(236, 72, 153, 0.4);
-  }
-}
-
-.deal-gradient-border {
-  position: relative !important;
-  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4) !important;
-  background-size: 300% 300% !important;
-  animation: gradient-border 4s linear infinite !important;
-  border-radius: 14px !important;
-  padding: 6px !important;
-  transition: all 0.25s ease !important;
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.25) !important;
-}
-
-.deal-gradient-border:hover {
-  transform: scale(1.05) !important;
-  box-shadow: 0 18px 40px rgba(99, 102, 241, 0.35) !important;
-}
-
-.deal-gradient-border > * {
-  background: white !important;
-  border-radius: calc(14px - 6px) !important;
-}
-
-.deal-badge {
-  position: absolute !important;
-  top: 10px !important;
-  left: 10px !important;
-  background: linear-gradient(135deg, #ec4899, #f43f5e) !important;
-  color: white !important;
-  font-weight: 600 !important;
-  border-radius: 10px !important;
-  padding: 6px 12px !important;
-  font-size: 0.75rem !important;
-  animation: pulse-glow 1.8s ease-in-out infinite !important;
-  box-shadow: 0 2px 8px rgba(236, 72, 153, 0.4) !important;
-  z-index: 10 !important;
-}
-
-/* 超级特惠页面 Banner 动画 */
-@keyframes banner-flow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.deals-banner {
-  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4);
-  background-size: 300% 300%;
-  animation: banner-flow 10s ease infinite;
-  border-radius: 16px;
-  padding: 32px;
-  margin-bottom: 32px;
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
-  position: relative;
-  overflow: hidden;
-}
-
-.deals-banner-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  position: relative;
-  z-index: 1;
-}
-
-.deals-banner-text {
-  flex: 1;
-}
-
-.deals-banner-title {
-  font-size: 2.5rem;
-  font-weight: 800;
-  color: #1f2937;
-  margin-bottom: 8px;
-  line-height: 1.2;
-}
-
-.deals-banner-subtitle {
-  font-size: 1.125rem;
-  color: #374151;
-  line-height: 1.6;
-  margin-bottom: 16px;
-}
-
-.deals-banner-icon {
-  flex-shrink: 0;
-  width: 120px;
-  height: 120px;
-  opacity: 0.9;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .deals-banner {
-    padding: 24px;
-    margin-bottom: 24px;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 
-  .deals-banner-content {
-    flex-direction: column;
-    text-align: center;
-    gap: 16px;
-  }
-
-  .deals-banner-title {
-    font-size: 2rem;
-  }
-
-  .deals-banner-subtitle {
-    font-size: 1rem;
-  }
-
-  .deals-banner-icon {
-    width: 80px;
-    height: 80px;
+  .reveal-up,
+  .page-enter,
+  .stagger-1,
+  .stagger-2,
+  .stagger-3 {
+    animation: none !important;
   }
 }
-
-/* 超级特惠按钮样式 */
-@keyframes button-flow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.deals-button {
-  display: inline-block;
-  background: linear-gradient(90deg, #6366f1, #ec4899, #06b6d4);
-  background-size: 250% 250%;
-  color: white;
-  font-weight: 600;
-  padding: 12px 28px;
-  border-radius: 999px;
-  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.25);
-  transition: all 0.25s ease;
-  animation: button-flow 8s linear infinite;
-  text-decoration: none;
-  font-size: 1rem;
-  cursor: pointer;
-  border: none;
-  margin-top: 16px;
-}
-
-.deals-button:hover {
-  transform: scale(1.05);
-  box-shadow: 0 12px 30px rgba(99, 102, 241, 0.45);
-  filter: brightness(1.1);
-}
-
-.deals-button:active {
-  transform: scale(0.98);
-}
-
-/* 响应式：移动端按钮居中 */
-@media (max-width: 768px) {
-  .deals-button {
-    display: block;
-    width: fit-content;
-    margin-left: auto;
-    margin-right: auto;
-    margin-top: 16px;
-  }
-}
-
-/* 导航栏中的超级特惠按钮样式 */
-.nav-deals-button {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #6366f1, #8b5cf6, #a855f7);
-  color: white !important;
-  font-weight: 600;
-  transition: all 0.25s ease;
-  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.25);
-  text-decoration: none;
-  display: inline-block;
-}
-
-.nav-deals-button:hover {
-  transform: scale(1.05);
-  filter: brightness(1.08);
-  box-shadow: 0 10px 22px rgba(99, 102, 241, 0.35);
-}
-
-.nav-deals-active {
-  background: linear-gradient(90deg, #ec4899, #f43f5e, #fb7185) !important;
-  box-shadow: 0 10px 24px rgba(236, 72, 153, 0.35) !important;
-}
-
-.nav-deals-active:hover {
-  filter: brightness(1.1);
-  box-shadow: 0 12px 28px rgba(236, 72, 153, 0.45) !important;
-}
-
-/* 移动端菜单中的按钮样式调整 */
-@media (max-width: 768px) {
-  .nav-deals-button {
-    margin: 0.5rem 0;
-    text-align: center;
-    width: fit-content;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-/* ============================================
-   语义化文字颜色工具类
-   ============================================ */
-
-/* 主要文字颜色 */
-.text-primary {
-  color: var(--text-primary);
-}
-
-.text-secondary {
-  color: var(--text-secondary);
-}
-
-.text-muted {
-  color: var(--text-muted);
-}
-
-.text-disabled {
-  color: var(--text-disabled);
-}
-
-/* 特殊背景上的文字颜色 */
-.text-on-surface {
-  color: var(--text-on-surface);
-}
-
-.text-on-dark {
-  color: var(--text-on-dark);
-}
-
-.text-on-image {
-  color: var(--text-on-image);
-}
-
-/* ============================================
-   表面/背景颜色工具类
-   ============================================ */
-
-.surface-base {
-  background-color: var(--surface-base);
-}
-
-.surface-variant {
-  background-color: var(--surface-variant);
-}
-
-.surface-elevated {
-  background-color: var(--surface-elevated);
-}
-
-/* ============================================
-   图片文字遮罩工具类
-   ============================================ */
-
-/* 强制图片文字加渐变遮罩 - 从底部 55% 黑色渐变到透明 */
-.image-overlay {
-  position: relative;
-}
-
-.image-overlay::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.image-overlay-dark::before {
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.7) 55%, transparent 100%);
-}
-
-/* 图片上的文字内容需要放在遮罩上方 */
-.image-overlay-content {
-  position: relative;
-  z-index: 2;
-}
-
-/* ============================================
-   自动适配文字颜色工具类
-   ============================================ */
-
-/* 卡片内容 - 自动使用主要文字颜色 */
-.card-content {
-  @apply text-primary;
-}
-
-.card-content h1,
-.card-content h2,
-.card-content h3,
-.card-content h4,
-.card-content h5,
-.card-content h6 {
-  @apply text-primary;
-}
-
-.card-content p {
-  @apply text-secondary;
-}
-
-.card-content small {
-  @apply text-muted;
-}
-
-/* Banner 区块 - 深色背景，使用白色文字 */
-.banner-content {
-  @apply text-on-dark;
-}
-
-.banner-content h1,
-.banner-content h2,
-.banner-content h3 {
-  @apply text-on-dark;
-}
-
-.banner-content p {
-  @apply text-on-dark;
-  opacity: 0.95;
-}
-
-/* 弹窗模态框 - 根据背景自动选择文字颜色 */
-.modal-content {
-  @apply text-on-surface;
-  background-color: var(--surface-elevated);
-}
-
-.modal-content h1,
-.modal-content h2,
-.modal-content h3 {
-  @apply text-primary;
-}
-
-.modal-content p {
-  @apply text-secondary;
-}
-
-/* 表单输入框 - 确保文字清晰可见 */
-.form-input {
-  @apply text-primary;
-  background-color: var(--surface-base);
-  border-color: #D1D5DB;
-}
-
-.form-input::placeholder {
-  @apply text-muted;
-  opacity: 0.8;
-}
-
-.form-input:focus {
-  @apply text-primary;
-  border-color: #2563EB;
-  outline: none;
-  ring: 2px;
-  ring-color: #2563EB;
-}
-
-/* 首页模块标题 - 使用主要文字颜色 */
-.section-title {
-  @apply text-primary;
-  font-weight: 700;
-}
-
-.section-subtitle {
-  @apply text-secondary;
-}
-
-/* ============================================
-   对比度检查工具类
-   确保所有文字颜色符合 WCAG 4.5:1 标准
-   ============================================ */
-
-/* 在白色背景上的文字 */
-.text-on-white {
-  color: var(--text-primary);
-}
-
-/* 在浅灰背景上的文字 */
-.text-on-gray {
-  color: var(--text-primary);
-}
-
-/* 在深色背景上的文字 */
-.text-on-dark-bg {
-  color: var(--text-on-dark);
-}
-
-/* 在图片上的文字（必须配合遮罩使用） */
-.text-on-image-bg {
-  color: var(--text-on-image);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-
-/* ============================================
-   全局输入框可读性保障（防御性样式）
-   确保在任何状态下文字始终清晰可读
-   ============================================ */
-
-/* 基础输入框样式 - 明确指定颜色，不依赖默认值 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
-textarea,
-select {
-  /* 文字颜色 - 深色文字确保可读性 */
-  color: #111827 !important;
-  /* 背景颜色 - 白色背景确保对比度 */
-  background-color: #FFFFFF !important;
-  /* 确保文字颜色优先级最高 */
-  -webkit-text-fill-color: #111827 !important;
-}
-
-/* 默认状态 - 确保基础可读性 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not(:disabled),
-textarea:not(:disabled),
-select:not(:disabled) {
-  color: #111827 !important;
-  background-color: #FFFFFF !important;
-  -webkit-text-fill-color: #111827 !important;
-}
-
-/* 聚焦状态 - 保持文字可读 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):active,
-textarea:focus,
-textarea:focus-visible,
-textarea:active,
-select:focus,
-select:focus-visible,
-select:active {
-  color: #111827 !important;
-  background-color: #FFFFFF !important;
-  -webkit-text-fill-color: #111827 !important;
-}
-
-/* 禁用状态 - 保持可读但降低对比度 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):disabled,
-textarea:disabled,
-select:disabled {
-  color: #6B7280 !important;
-  background-color: #F3F4F6 !important;
-  -webkit-text-fill-color: #6B7280 !important;
-  opacity: 1 !important;
-}
-
-/* Placeholder 样式 - 确保占位符可读但不与输入文字混淆 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"])::placeholder,
-textarea::placeholder,
-select::placeholder {
-  color: #9CA3AF !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #9CA3AF !important;
-}
-
-/* 聚焦时的 placeholder - 保持可读 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus::placeholder,
-textarea:focus::placeholder,
-select:focus::placeholder {
-  color: #9CA3AF !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #9CA3AF !important;
-}
-
-/* 浏览器自动填充样式 - 覆盖浏览器默认样式确保可读 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:hover,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:focus,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:active {
-  /* 覆盖浏览器自动填充的黄色背景 */
-  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
-  box-shadow: 0 0 0 1000px #FFFFFF inset !important;
-  /* 确保文字颜色可读 */
-  color: #111827 !important;
-  -webkit-text-fill-color: #111827 !important;
-  /* 确保背景色为白色 */
-  background-color: #FFFFFF !important;
-  /* 保持文字大小 */
-  font-size: inherit !important;
-  /* 保持字体族 */
-  font-family: inherit !important;
-}
-
-/* 暗色模式下的输入框样式 - 确保暗色模式下也可读 */
-@media (prefers-color-scheme: dark) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not(:disabled),
-  textarea:not(:disabled),
-  select:not(:disabled) {
-    color: #F9FAFB !important;
-    background-color: #1F2937 !important;
-    -webkit-text-fill-color: #F9FAFB !important;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):active,
-  textarea:focus,
-  textarea:focus-visible,
-  textarea:active,
-  select:focus,
-  select:focus-visible,
-  select:active {
-    color: #F9FAFB !important;
-    background-color: #1F2937 !important;
-    -webkit-text-fill-color: #F9FAFB !important;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):disabled,
-  textarea:disabled,
-  select:disabled {
-    color: #9CA3AF !important;
-    background-color: #374151 !important;
-    -webkit-text-fill-color: #9CA3AF !important;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"])::placeholder,
-  textarea::placeholder,
-  select::placeholder {
-    color: #6B7280 !important;
-    -webkit-text-fill-color: #6B7280 !important;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:hover,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:focus,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px #1F2937 inset !important;
-    box-shadow: 0 0 0 1000px #1F2937 inset !important;
-    color: #F9FAFB !important;
-    -webkit-text-fill-color: #F9FAFB !important;
-    background-color: #1F2937 !important;
-  }
-}
-
-/* 防御性机制：确保任何情况下都有足够的对比度 */
-/* 如果检测到文字颜色和背景色对比度不足，强制使用安全颜色 */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
-textarea,
-select {
-  /* 强制文字颜色优先级 */
-  color: #111827 !important;
-  /* 强制背景颜色 */
-  background-color: #FFFFFF !important;
-  /* 使用 !important 确保覆盖所有可能的样式冲突 */
-  -webkit-text-fill-color: #111827 !important;
-}
-
-/* 确保 form-input 类也遵循全局规则 */
-.form-input {
-  color: #111827 !important;
-  background-color: #FFFFFF !important;
-  -webkit-text-fill-color: #111827 !important;
-}
-
-.form-input:focus,
-.form-input:focus-visible,
-.form-input:active {
-  color: #111827 !important;
-  background-color: #FFFFFF !important;
-  -webkit-text-fill-color: #111827 !important;
-}
-
-.form-input::placeholder {
-  color: #9CA3AF !important;
-  -webkit-text-fill-color: #9CA3AF !important;
-  opacity: 1 !important;
-}
-
-
-
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-  }
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-  }
-}
-
-
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
-/* ActionButton 样式 - 回滚到稳定版本（无动画） */
-@layer components {
-  .action-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    border: none;
-    font-weight: 600;
-    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
-  }
-
-  /* Primary variant */
-  .action-button-primary {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-  }
-
-  .action-button-primary:hover:not(:disabled) {
-    background-color: hsl(var(--primary) / 0.9);
-  }
-
-  /* Secondary variant */
-  .action-button-secondary {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--secondary-foreground));
-    border: 1px solid hsl(var(--border));
-  }
-
-  .action-button-secondary:hover:not(:disabled) {
-    background-color: hsl(var(--secondary) / 0.8);
-  }
-
-  /* Disabled 状态 */
-  .action-button:disabled {
-    background-color: #d1d5db !important;
-    color: #6b7280 !important;
-    cursor: not-allowed;
-    border-color: #9ca3af !important;
-  }
-}
-

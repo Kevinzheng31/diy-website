@@ -265,21 +265,21 @@ export default function FilterPanel({
     <div className="space-y-4">
       {/* 搜索框 */}
       {showSearch && (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="rounded-2xl border border-white/70 bg-white/82 p-4 shadow-[0_8px_24px_rgba(15,23,42,0.07)]">
           <label className="block text-sm font-medium text-gray-700 mb-2">搜索</label>
           <input
             type="text"
             value={currentParams.q || ''}
             onChange={(e) => handleQueryChange(e.target.value)}
             placeholder="搜索产品..."
-            className="w-full px-4 py-2 bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 caret-gray-900"
+            className="w-full rounded-xl border border-border/80 bg-white px-4 py-2 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
       )}
 
       {/* 价格区间 */}
       {priceRange && (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="rounded-2xl border border-white/70 bg-white/82 p-4 shadow-[0_8px_24px_rgba(15,23,42,0.07)]">
           <label className="block text-sm font-medium text-gray-700 mb-2">
             价格区间
             {(currentParams.min || currentParams.max) && (
@@ -295,7 +295,7 @@ export default function FilterPanel({
               max={maxPriceValue}
               value={currentMin}
               onChange={(e) => handleSliderChange('min', parseFloat(e.target.value))}
-              className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+              className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-blue-600"
             />
             <input
               type="range"
@@ -303,7 +303,7 @@ export default function FilterPanel({
               max={maxPriceValue}
               value={currentMax}
               onChange={(e) => handleSliderChange('max', parseFloat(e.target.value))}
-              className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 mt-2"
+              className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-blue-600"
             />
           </div>
           <div className="flex items-center gap-2">

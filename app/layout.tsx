@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import './globals.css'
 import ClientLayout from '@/components/ClientLayout'
 import {
@@ -9,7 +10,7 @@ import {
 } from '@/config/brand'
 
 const siteTitle = 'PC&Peripherals'
-const siteDescription = '专业的电脑硬件与周边选购与装机指南，提供最新硬件产品、装机配置方案与产品评测'
+const siteDescription = 'PC DIY and peripherals e-commerce platform with build guides and curated deals.'
 
 export const metadata: Metadata = {
   title: siteTitle,
@@ -41,9 +42,12 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  const langCookie = cookies().get('site_lang')?.value
+  const htmlLang = langCookie === 'en' ? 'en' : 'zh-CN'
+
   return (
-    <html lang="zh-CN">
-      <body className="min-h-screen bg-gray-50 overflow-x-hidden">
+    <html lang={htmlLang} suppressHydrationWarning>
+      <body className="min-h-screen overflow-x-hidden page-enter">
         <ClientLayout>
           {children}
         </ClientLayout>

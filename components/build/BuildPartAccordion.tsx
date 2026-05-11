@@ -10,7 +10,6 @@ import { Part, PartType, getPartsByType } from '@/data/parts'
 import { formatPriceUSD } from '@/utils/price'
 import { Check, Plus, X, Cpu, MonitorDot, CircuitBoard, MemoryStick, HardDrive, Plug, Box, RefreshCw } from 'lucide-react'
 
-/** 配件类型对应的锚点 ID，用于替换模式下滚动到选择区 */
 export function getPartSectionId(type: PartType): string {
   return `build-part-${type}`
 }
@@ -24,7 +23,6 @@ interface BuildPartAccordionProps {
 
 const partTypes: PartType[] = ['cpu', 'gpu', 'motherboard', 'memory', 'storage', 'psu', 'case']
 
-// 配件类型对应的图标
 const partIcons: Record<PartType, React.ReactNode> = {
   cpu: <Cpu className="h-4 w-4" />,
   gpu: <MonitorDot className="h-4 w-4" />,
@@ -32,13 +30,12 @@ const partIcons: Record<PartType, React.ReactNode> = {
   memory: <MemoryStick className="h-4 w-4" />,
   storage: <HardDrive className="h-4 w-4" />,
   psu: <Plug className="h-4 w-4" />,
-  case: <Box className="h-4 w-4" />
+  case: <Box className="h-4 w-4" />,
 }
 
-// 获取配件的关键规格
 function getPartKeySpecs(part: Part): string[] {
   const specs: string[] = []
-  
+
   switch (part.type) {
     case 'cpu':
       if (part.specs.socket) specs.push(part.specs.socket)
@@ -61,9 +58,7 @@ function getPartKeySpecs(part: Part): string[] {
       break
     case 'storage':
       if (part.specs.capacityGB) {
-        const cap = part.specs.capacityGB >= 1000 
-          ? `${(part.specs.capacityGB / 1000).toFixed(1)}TB` 
-          : `${part.specs.capacityGB}GB`
+        const cap = part.specs.capacityGB >= 1000 ? `${(part.specs.capacityGB / 1000).toFixed(1)}TB` : `${part.specs.capacityGB}GB`
         specs.push(cap)
       }
       if (part.specs.interface) specs.push(part.specs.interface)
@@ -73,89 +68,64 @@ function getPartKeySpecs(part: Part): string[] {
       if (part.specs.certification) specs.push(part.specs.certification)
       break
     case 'case':
-      if (part.specs.maxGPULength || part.specs.maxGpuLength) {
-        specs.push(`最大${part.specs.maxGPULength || part.specs.maxGpuLength}mm显卡`)
-      }
+      if (part.specs.maxGPULength || part.specs.maxGpuLength) specs.push(`GPU ${part.specs.maxGPULength || part.specs.maxGpuLength}mm`)
       break
   }
-  
+
   return specs
 }
 
-export default function BuildPartAccordion({ 
-  buildConfig, 
-  buildMode,
-  onSelectPart,
-  onOpenDrawer 
-}: BuildPartAccordionProps) {
+export default function BuildPartAccordion({ buildConfig, buildMode, onSelectPart, onOpenDrawer }: BuildPartAccordionProps) {
   const [expandedItems, setExpandedItems] = useState<string[]>(['cpu'])
   const isReplaceMode = buildMode === 'replace'
 
   return (
-    <Accordion 
-      type="multiple" 
-      value={expandedItems} 
-      onValueChange={setExpandedItems}
-      className="space-y-2"
-    >
-      {partTypes.map(type => {
+    <Accordion type="multiple" value={expandedItems} onValueChange={setExpandedItems} className="space-y-3">
+      {partTypes.map((type) => {
         const selectedPart = buildConfig[type]
         const availableParts = getPartsByType(type)
         const isSelected = selectedPart !== null
         const sectionId = getPartSectionId(type)
 
         return (
-          <AccordionItem key={type} value={type} id={sectionId} className="bg-card">
-            <AccordionTrigger className="hover:no-underline px-4">
-              <div className="flex items-center gap-3 flex-1">
-                <div className={`p-2 rounded-md ${isSelected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
-                  {partIcons[type]}
-                </div>
+          <AccordionItem key={type} value={type} id={sectionId} className="border-white/70 bg-card/92">
+            <AccordionTrigger className="px-5 py-4 hover:no-underline">
+              <div className="flex flex-1 items-center gap-3">
+                <div className={`rounded-xl p-2.5 ${isSelected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{partIcons[type]}</div>
                 <div className="flex-1 text-left">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{getPartTypeName(type)}</span>
                     {isSelected ? (
                       <Badge variant="secondary" className="bg-green-100 text-green-700 hover:bg-green-100">
-                        已选
+                        Selected
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-muted-foreground">
-                        未选
+                        Empty
                       </Badge>
                     )}
                   </div>
-                  {selectedPart && (
-                    <p className="text-sm text-muted-foreground truncate max-w-[300px]">
-                      {selectedPart.name}
-                    </p>
-                  )}
+                  {selectedPart && <p className="max-w-[300px] truncate text-sm text-muted-foreground">{selectedPart.name}</p>}
                 </div>
-                {selectedPart && (
-                  <span className="font-semibold text-primary mr-2">
-                    {formatPriceUSD(selectedPart.price)}
-                  </span>
-                )}
+                {selectedPart && <span className="mr-2 font-semibold text-primary">{formatPriceUSD(selectedPart.price)}</span>}
               </div>
             </AccordionTrigger>
-            
+
             <AccordionContent className="px-4 pb-4">
-              {/* 当前选择 */}
               {selectedPart && (
-                <div className="mb-4 p-3 rounded-lg border bg-muted/30 flex items-center justify-between">
+                <div className="mb-4 flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 p-3.5">
                   <div className="flex items-center gap-3">
                     <Check className="h-5 w-5 text-green-600" />
                     <div>
-                      <p className="font-medium text-sm">{selectedPart.name}</p>
+                      <p className="text-sm font-medium">{selectedPart.name}</p>
                       <p className="text-xs text-muted-foreground">{selectedPart.brand}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-primary">
-                      {formatPriceUSD(selectedPart.price)}
-                    </span>
+                    <span className="font-semibold text-primary">{formatPriceUSD(selectedPart.price)}</span>
                     {!isReplaceMode && (
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         onClick={(e) => {
@@ -176,43 +146,36 @@ export default function BuildPartAccordion({
                           onOpenDrawer(type)
                         }}
                       >
-                        <RefreshCw className="h-3.5 w-3 mr-1" />
-                        更换
+                        <RefreshCw className="mr-1 h-3.5 w-3" />
+                        Replace
                       </Button>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* 替换模式下不展示“选择/查看全部”，仅通过“更换”进入 Drawer */}
               {!isReplaceMode && (
                 <>
-                  {/* 可选配件列表 */}
-                  <div className="rounded-lg border overflow-hidden">
+                  <div className="overflow-hidden rounded-xl border border-border/70">
                     <Table>
                       <TableHeader>
                         <TableRow className="bg-muted/50">
-                          <TableHead className="w-[40%]">型号</TableHead>
-                          <TableHead>规格</TableHead>
-                          <TableHead className="text-right">价格</TableHead>
-                          <TableHead className="w-[80px]"></TableHead>
+                          <TableHead className="w-[40%]">Model</TableHead>
+                          <TableHead>Specs</TableHead>
+                          <TableHead className="text-right">Price</TableHead>
+                          <TableHead className="w-[80px]" />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {availableParts.slice(0, 4).map(part => {
+                        {availableParts.slice(0, 4).map((part) => {
                           const isCurrentSelected = selectedPart?.id === part.id
                           const keySpecs = getPartKeySpecs(part)
 
                           return (
-                            <TableRow 
-                              key={part.id}
-                              className={isCurrentSelected ? 'bg-primary/5' : 'hover:bg-muted/50'}
-                            >
+                            <TableRow key={part.id} className={isCurrentSelected ? 'bg-primary/5' : 'hover:bg-muted/50'}>
                               <TableCell>
                                 <div>
-                                  <p className={`font-medium text-sm ${isCurrentSelected ? 'text-primary' : ''}`}>
-                                    {part.name}
-                                  </p>
+                                  <p className={`text-sm font-medium ${isCurrentSelected ? 'text-primary' : ''}`}>{part.name}</p>
                                   <p className="text-xs text-muted-foreground">{part.brand}</p>
                                 </div>
                               </TableCell>
@@ -225,20 +188,18 @@ export default function BuildPartAccordion({
                                   ))}
                                 </div>
                               </TableCell>
-                              <TableCell className="text-right font-semibold">
-                                {formatPriceUSD(part.price)}
-                              </TableCell>
+                              <TableCell className="text-right font-semibold">{formatPriceUSD(part.price)}</TableCell>
                               <TableCell>
                                 <Button
                                   size="sm"
-                                  variant={isCurrentSelected ? "secondary" : "default"}
+                                  variant={isCurrentSelected ? 'secondary' : 'default'}
                                   className="h-7 text-xs"
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     onSelectPart(type, part)
                                   }}
                                 >
-                                  {isCurrentSelected ? '已选' : '选择'}
+                                  {isCurrentSelected ? 'Selected' : 'Choose'}
                                 </Button>
                               </TableCell>
                             </TableRow>
@@ -248,28 +209,19 @@ export default function BuildPartAccordion({
                     </Table>
                   </div>
 
-                  {/* 查看更多按钮 */}
                   {availableParts.length > 4 && (
-                    <Button
-                      variant="outline"
-                      className="w-full mt-3"
-                      onClick={() => onOpenDrawer(type)}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      查看全部 {availableParts.length} 个选项
+                    <Button variant="outline" className="mt-3 w-full rounded-full" onClick={() => onOpenDrawer(type)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      View all {availableParts.length} options
                     </Button>
                   )}
                 </>
               )}
-              {/* 替换模式且未选配件时，仍提供“选择”入口以补选 */}
+
               {isReplaceMode && !selectedPart && (
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => onOpenDrawer(type)}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  选择{getPartTypeName(type)}
+                <Button variant="outline" className="w-full" onClick={() => onOpenDrawer(type)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Select {getPartTypeName(type)}
                 </Button>
               )}
             </AccordionContent>
